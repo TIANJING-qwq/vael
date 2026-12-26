@@ -186,12 +186,14 @@ public static class WebBlockService
         return (true, $"已开启：已拦截 {okCount} 个浏览器，微信等其它程序不受影响");
     }
 
-    /// <summary>关闭：移除浏览器拦截规则并停止监视</summary>
-    public static async Task DisableAsync()
+    /// <summary>关闭：移除浏览器拦截规则并停止监视（移除规则同样需要管理员权限）</summary>
+    public static async Task<(bool ok, string message)> DisableAsync()
     {
+        if (!IsAdmin()) return (false, "需要管理员权限：请以管理员身份运行 Vael 后再关闭");
         StopMonitor();
         await RemoveAllRulesAsync();
         LogService.Log("网页限制已关闭：已移除浏览器拦截规则", LogTag);
+        return (true, "已关闭：浏览器恢复正常访问");
     }
 
     /// <summary>程序启动时：若配置为开启，则重新开始监视（防火墙规则本身会持久保留）</summary>

@@ -1190,9 +1190,15 @@ public partial class SettingsView : UserControl
             }
             else
             {
-                await WebBlockService.DisableAsync();
+                var (ok, msg) = await WebBlockService.DisableAsync();
+                if (!ok)
+                {
+                    _isInitializing = true; sw.IsChecked = true; _isInitializing = false;
+                    MainWindow.PushToast("限制浏览器", msg, 6);
+                    return;
+                }
                 _config.BrowserBlockEnabled = false;
-                MainWindow.PushToast("限制浏览器", "已关闭：浏览器恢复正常访问", 4);
+                MainWindow.PushToast("限制浏览器", msg, 4);
             }
         }
         catch (Exception ex)
