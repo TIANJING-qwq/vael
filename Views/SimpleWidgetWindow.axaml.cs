@@ -13,6 +13,7 @@ using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using Avalonia.Animation;
 using SBtools.Models;
+using SBtools.Services;
 
 namespace SBtools.Views;
 
@@ -91,7 +92,7 @@ public partial class SimpleWidgetWindow : Window
     private readonly Config _cfg;
     private readonly Border _card = new()
     {
-        CornerRadius = new Avalonia.CornerRadius(12),
+        CornerRadius = new Avalonia.CornerRadius(18),
         BorderBrush = Brush.Parse("#33FFFFFF"),
         BorderThickness = new Avalonia.Thickness(1),
         Margin = new Avalonia.Thickness(0),
@@ -151,12 +152,15 @@ public partial class SimpleWidgetWindow : Window
             prev.Click += (_, _) => Prev();
             head.Children.Add(prev);
         }
-        var close = new Button { Content = "✕", FontSize = 10, Padding = new Avalonia.Thickness(5, 1), Opacity = 0.5 };
+        var close = new Button { Content = "✕", FontSize = 10, Padding = new Avalonia.Thickness(5, 1), Opacity = 0 };
         Grid.SetColumn(close, 2);
         close.Click += (_, _) => Close();
         head.Children.Add(close);
         head.PointerPressed += (_, e) => { if (IsLeftLikeAt(this, e)) BeginMoveDrag(e); };
         panel.Children.Add(head);
+        // 悬停才显示关闭按钮（干净；鼠标移入整窗出现）
+        PointerEntered += (_, _) => close.Opacity = 0.6;
+        PointerExited += (_, _) => close.Opacity = 0;
 
         switch (kind)
         {
@@ -192,10 +196,15 @@ public partial class SimpleWidgetWindow : Window
                 break;
         }
         panel.Children.Add(_sub);
+
+        // 数字时钟：字号加大（主读数更醒目）
+        if (kind == Kind.Clock) _big.FontSize = 32;
+        else if (kind == Kind.Coin || kind == Kind.Dice) _big.FontSize = 28;
+
         // 背景层 + 可读性纱层 + 真折射玻璃层 + 内容层
         _backdrop = new Image { Stretch = Stretch.Fill, Opacity = 0 };
         _scrim = new Border { Opacity = 0 }; // 压暗纱层，保证文字对比度
-        _liquid = new Controls.LiquidGlass { CornerRadius = 12, IsVisible = false };
+        _liquid = new Controls.LiquidGlass { CornerRadius = 18, IsVisible = false };
         var grid = new Grid();
         grid.Children.Add(_backdrop);
         grid.Children.Add(_scrim);
@@ -205,12 +214,41 @@ public partial class SimpleWidgetWindow : Window
         Content = _card;
         ApplyMaterial();
 
-        // 窗体：左键/触摸空白=拖动 / 中键=涩图上一张 / 右键=配置（控件自身动作已 Handled，不会到这）
+        // 右键菜单：设置… / 置顶 / 关闭（参照 DesktopClock 的右键菜单）
+        try
+        {
+            var menu = new ContextMenu();
+            var miSet = new MenuItem { Header = "设置…" };
+            miSet.Click += (_, _) => OpenConfig();
+            var miTop = new MenuItem { Header = "置顶" };
+            miTop.Click += (_, _) =>
+            {
+                Topmost = !Topmost;
+                MainWindow.PushToast("小组件", Topmost ? "已置顶" : "已取消置顶", 2);
+            };
+            var miClose = new MenuItem { Header = "关闭" };
+            miClose.Click += (_, _) => Close();
+            menu.Items.Add(miSet);
+            menu.Items.Add(miTop);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(miClose);
+            _ctxMenu = menu;
+        }
+        catch { }
+
+        // 窗体：左键/触摸空白=拖动 / 中键=涩图上一张 / 右键=弹出菜单
         PointerPressed += (_, e) =>
         {
             var pt = e.GetCurrentPoint(this);
-            if (pt.Properties.IsRightButtonPressed) { OpenConfig(); e.Handled = true; }
-            else if (pt.Properties.IsMiddleButtonPressed) { Prev(); e.Handled = true; }
+            if (pt.Properties.IsRightButtonPressed ||
+                pt.Properties.PointerUpdateKind == Avalonia.Input.PointerUpdateKind.RightButtonPressed)
+            {
+                try { _ctxMenu?.Open(_card); LogService.Log($"右键菜单已打开（菜单={(_ctxMenu != null)} isOpen={_ctxMenu?.IsOpen}）", "小组件"); }
+                catch (Exception ex) { LogService.Log($"打开右键菜单失败: {ex.Message}", "小组件"); }
+                e.Handled = true;
+                return;
+            }
+            if (pt.Properties.IsMiddleButtonPressed) { Prev(); e.Handled = true; }
             else if (IsLeftLikeAt(this, e)) BeginMoveDrag(e);
         };
 
@@ -229,6 +267,7 @@ public partial class SimpleWidgetWindow : Window
     }
 
     private System.Timers.Timer? _tickTimer;
+    private ContextMenu? _ctxMenu;
     private void StopTick()
     {
         try { _tickTimer?.Stop(); _tickTimer?.Dispose(); } catch { }

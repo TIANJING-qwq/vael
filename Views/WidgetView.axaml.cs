@@ -1,46 +1,67 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using SBtools.Services;
-using SBtools.Models;
 
 namespace SBtools.Views;
 
+/// <summary>
+/// 小组件画廊（v2 重写）：按分类的卡片网格 + 材质胶囊。
+/// 交互：点一下开启、再点关闭；悬浮轻抬；右上角状态点（亮=已开启）。
+/// 数据层（SimpleWidgetWindow / DockWindow 会话恢复）保持不变。
+/// </summary>
 public partial class WidgetView : UserControl
 {
-    // 材质定义移至 SimpleWidgetWindow.Materials（含模糊模式与字色反色）
-
-    // (Segoe Fluent 图标字形, 名称, 说明, Key)：全部自实现功能
-    private static readonly (string, string, string, string)[] _widgets =
+    // 组件目录：(key, Segoe Fluent 字形, 名称, 说明, 分类)
+    private static readonly (string Key, string Glyph, string Name, string Desc, string Cat)[] Catalog =
     {
-        ("\uE70F", "性能监控", "CPU/内存/网速", "perf"),
-        ("\uE823", "数字时钟", "大字时钟+星期", "clock"),
-        ("\uE787", "高考倒计时", "右键改时间", "gaokao"),
-        ("\uE91F", "自定义倒计时", "右键设目标", "countdown"),
-        ("\uE91B", "随机涩图", "点击换图", "gallery"),
-        ("\uE8FD", "骰子", "右键改面数", "dice"),
-        ("\uE8EC", "抛硬币", "点击再抛", "coin"),
-        ("\uE8BD", "一言卡片", "点击换句", "quote"),
-        ("\uE716", "随机点名", "右键改人数", "roll"),
-        ("\uE8A5", "随机题号", "右键改范围", "question"),
-        ("\uE91F", "番茄钟", "右键改时长", "pomodoro"),
-        ("\uE8EF", "计算器", "按键式", "calc"),
-        ("\uE83F", "电池", "电量+充电状态", "battery"),
-        ("\uE74E", "磁盘余量", "C盘剩余", "disk"),
-        ("\uE823", "休息提醒", "20分钟循环", "rest"),
-        ("\uE999", "内存曲线", "60秒历史曲线", "memwatch"),
-        ("\uE718", "Aqua Dock", "macOS风程序坞", "dock"),
+        ("clock",     "\uE823", "数字时钟",   "时:分:秒 · 日期星期",      "时间"),
+        ("gaokao",    "\uE787", "高考倒计时", "按天倒计时，可改目标",      "时间"),
+        ("countdown", "\uE91F", "自定义倒计时", "目标日期 / 时间提醒",     "时间"),
+        ("pomodoro",  "\uE91F", "番茄钟",     "25 分钟专注 + 休息",       "时间"),
+        ("rest",      "\uE823", "休息提醒",   "每 20 分钟提醒喝水",       "时间"),
+
+        ("perf",      "\uE70F", "性能监控",   "CPU · 内存 · 网速",         "系统"),
+        ("battery",   "\uE83F", "电池",       "电量 + 充电状态",           "系统"),
+        ("disk",      "\uE74E", "磁盘余量",   "C 盘剩余空间",              "系统"),
+        ("memwatch",  "\uE999", "内存曲线",   "60 秒内存占用曲线",          "系统"),
+
+        ("dice",      "\uE8FD", "骰子",       "点击投掷，可改面数",         "趣味"),
+        ("coin",      "\uE8EC", "抛硬币",     "点击上抛旋转",              "趣味"),
+        ("quote",     "\uE8BD", "一言卡片",   "点击换一句",                "趣味"),
+        ("gallery",   "\uE91B", "随机涩图",   "点击换图 · 中键上一张",      "趣味"),
+
+        ("calc",      "\uE8EF", "计算器",     "按键式计算",                "工具"),
+        ("roll",      "\uE716", "随机点名",   "老虎机式抽取",              "工具"),
+        ("question",  "\uE8A5", "随机题号",   "1~N 随机抽号",              "工具"),
+        ("dock",      "\uE718", "Aqua Dock",  "macOS 风程序坞",            "工具"),
     };
 
+    private static readonly string[] CategoryOrder = { "时间", "系统", "趣味", "工具" };
+
+    private readonly Dictionary<string, Border> _cards = new();
+    private readonly Dictionary<string, Ellipse> _dots = new();
+    private readonly Dictionary<string, Button> _chips = new();
+    private DispatcherTimer? _stateTimer;
     private System.Timers.Timer? _restTimer;
+
+    private static readonly IBrush DotOn = new SolidColorBrush(Color.Parse("#4CC2FF"));
+    private static readonly IBrush DotOff = new SolidColorBrush(Color.Parse("#33FFFFFF"));
+    private static readonly IBrush GlyphBg = new SolidColorBrush(Color.Parse("#1E5AABFF"));
+    private static readonly FontFamily GlyphFont = new("Segoe Fluent Icons,Segoe MDL2 Assets");
 
     // ===== 插件注册的卡片（静态注册表，页面每次重建都重新挂载） =====
     private static readonly List<(string PluginId, string Title, string Desc, string Icon, Action Click)> _pluginCards = new();
 
     public static void RegisterPluginCard(string pluginId, string title, string desc, string icon, Action onClick)
-        => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        => Dispatcher.UIThread.Post(() =>
         {
             _pluginCards.RemoveAll(c => c.PluginId == pluginId && c.Title == title); // 去重
             _pluginCards.Add((pluginId, title, desc, icon, onClick));
@@ -49,128 +70,194 @@ public partial class WidgetView : UserControl
     public static void UnregisterPluginCards(string pluginId)
         => _pluginCards.RemoveAll(c => c.PluginId == pluginId);
 
+    private static bool IsLeftLike(PointerEventArgs e) =>
+        e.GetCurrentPoint(null).Properties.IsLeftButtonPressed ||
+        e.Pointer.Type is PointerType.Touch or PointerType.Pen;
+
     public WidgetView()
     {
         InitializeComponent();
-        // 材质：下拉菜单选择（云母/亚克力，与主界面同系统实现）
-        var matBox = new ComboBox { MinWidth = 150, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
-        foreach (var m in SimpleWidgetWindow.Materials) matBox.Items.Add(m.Name);
-        matBox.SelectedIndex = Math.Max(0, Array.IndexOf(SimpleWidgetWindow.Materials, SimpleWidgetWindow.Material));
-        matBox.SelectionChanged += (_, _) =>
-        {
-            var idx = Math.Max(0, matBox.SelectedIndex);
-            if (idx < SimpleWidgetWindow.Materials.Length)
-            {
-                SimpleWidgetWindow.Material = SimpleWidgetWindow.Materials[idx];
-                MainWindow.PushToast("材质", $"已切换：{SimpleWidgetWindow.Materials[idx].Name}", 3);
-            }
-        };
-        MaterialPanel.Children.Add(matBox);
 
-        foreach (var (icon, name, desc, key) in _widgets)
-        {
-            // 封面图（网络随机图，失败静默回退纯色卡）
-            var img = new Image { Stretch = Stretch.UniformToFill, Source = null, Opacity = 0 };
-            _ = LoadCover(img, key);
-            var b = new Button
-            {
-                Width = 165, Height = 92,
-                Margin = new Avalonia.Thickness(0, 0, 10, 10),
-                Padding = new Avalonia.Thickness(0),
-                CornerRadius = new Avalonia.CornerRadius(10),
-                Tag = key,
-                Content = new Grid
-                {
-                    Children =
-                    {
-                        img,
-                        new Border { Background = new LinearGradientBrush
-                        {
-                            StartPoint = new Avalonia.RelativePoint(0, 1, Avalonia.RelativeUnit.Relative),
-                            EndPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
-                            GradientStops =
-                            {
-                                new GradientStop(Avalonia.Media.Color.Parse("#D0181818"), 0),
-                                new GradientStop(Avalonia.Media.Color.Parse("#40181818"), 1),
-                            },
-                        } },
-                        new StackPanel
-                        {
-                            Spacing = 4,
-                            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                            Children =
-                            {
-                                new TextBlock { Text = icon, FontSize = 28, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, Opacity = 0.95,
-                                                FontFamily = new Avalonia.Media.FontFamily("Segoe Fluent Icons,Segoe MDL2 Assets") },
-                                new TextBlock { Text = name, FontSize = 13, FontWeight = Avalonia.Media.FontWeight.SemiBold, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, Foreground = Brushes.White },
-                                new TextBlock { Text = desc, FontSize = 10, Opacity = 0.8, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, Foreground = Brushes.White },
-                            },
-                        },
-                    },
-                },
-            };
-            b.Click += Widget_Click;
-            WidgetGrid.Children.Add(b);
-        }
+        BuildMaterialChips();
+        BuildSections();
 
-        // 插件卡片
-        foreach (var (pid, ptitle, pdesc, picon, pclick) in _pluginCards)
-        {
-            var pb = new Button
-            {
-                Width = 165, Height = 92,
-                Margin = new Avalonia.Thickness(0, 0, 10, 10),
-                Padding = new Avalonia.Thickness(0),
-                CornerRadius = new Avalonia.CornerRadius(10),
-                Tag = pclick,
-                Content = new StackPanel
-                {
-                    Spacing = 4,
-                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                    Children =
-                    {
-                        new TextBlock { Text = string.IsNullOrEmpty(picon) ? "插" : picon, FontSize = 26, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, Opacity = 0.9,
-                                        FontFamily = new Avalonia.Media.FontFamily("Segoe Fluent Icons,Segoe MDL2 Assets") },
-                        new TextBlock { Text = ptitle, FontSize = 13, FontWeight = Avalonia.Media.FontWeight.SemiBold, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center },
-                        new TextBlock { Text = pdesc, FontSize = 10, Opacity = 0.55, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center },
-                    },
-                },
-            };
-            pb.Click += (_, _) => { try { pclick(); } catch { } };
-            WidgetGrid.Children.Add(pb);
-        }
+        _stateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+        _stateTimer.Tick += (_, _) => RefreshStates();
+        AttachedToVisualTree += (_, _) => { _stateTimer?.Start(); RefreshStates(); };
+        DetachedFromVisualTree += (_, _) => _stateTimer?.Stop();
     }
 
-    /// <summary>加载卡片封面图：磁盘缓存优先（seed=文件名），无缓存才联网下载并存盘</summary>
-    private static async System.Threading.Tasks.Task LoadCover(Avalonia.Controls.Image img, string seed)
+    // ============================================================
+    // 材质胶囊
+    // ============================================================
+    private void BuildMaterialChips()
+    {
+        MaterialPanel.Children.Clear();
+        _chips.Clear();
+        foreach (var m in SimpleWidgetWindow.Materials)
+        {
+            var b = new Button { Content = m.Name, Classes = { "chip" } };
+            b.Click += (_, _) =>
+            {
+                SimpleWidgetWindow.Material = m;
+                UpdateChips();
+                MainWindow.PushToast("材质", $"已切换：{m.Name}", 2);
+            };
+            _chips[m.Name] = b;
+            MaterialPanel.Children.Add(b);
+        }
+        UpdateChips();
+    }
+
+    private void UpdateChips()
+    {
+        var cur = SimpleWidgetWindow.Material.Name;
+        foreach (var kv in _chips)
+            kv.Value.Classes.Set("on", kv.Key == cur);
+    }
+
+    // ============================================================
+    // 卡片构建
+    // ============================================================
+    private void BuildSections()
+    {
+        SectionsPanel.Children.Clear();
+        _cards.Clear();
+        _dots.Clear();
+
+        foreach (var cat in CategoryOrder)
+        {
+            var items = Catalog.Where(c => c.Cat == cat).ToList();
+            if (items.Count == 0) continue;
+
+            SectionsPanel.Children.Add(new TextBlock
+            {
+                Text = cat,
+                FontSize = 12,
+                FontWeight = FontWeight.SemiBold,
+                Opacity = 0.5,
+                Margin = new Thickness(2, 8, 0, 4),
+            });
+
+            var wrap = new WrapPanel();
+            foreach (var it in items)
+                wrap.Children.Add(BuildCard(it.Key, it.Glyph, it.Name, it.Desc, null));
+            SectionsPanel.Children.Add(wrap);
+        }
+
+        // 插件注册的小组件卡片
+        if (_pluginCards.Count > 0)
+        {
+            SectionsPanel.Children.Add(new TextBlock
+            {
+                Text = "插件",
+                FontSize = 12,
+                FontWeight = FontWeight.SemiBold,
+                Opacity = 0.5,
+                Margin = new Thickness(2, 8, 0, 4),
+            });
+            var wrap = new WrapPanel();
+            foreach (var p in _pluginCards)
+            {
+                var glyph = string.IsNullOrEmpty(p.Icon) ? "\uE7B8" : p.Icon;
+                wrap.Children.Add(BuildCard("plugin:" + p.PluginId + ":" + p.Title, glyph, p.Title, p.Desc, p.Click, false));
+            }
+            SectionsPanel.Children.Add(wrap);
+        }
+
+        RefreshStates();
+    }
+
+    private Border BuildCard(string key, string glyph, string name, string desc, Action? onClick, bool trackState = true)
+    {
+        var iconText = new TextBlock
+        {
+            Text = glyph,
+            FontSize = 19,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            FontFamily = GlyphFont,
+            Opacity = 0.92,
+        };
+        var iconBox = new Border
+        {
+            Width = 38,
+            Height = 38,
+            CornerRadius = new CornerRadius(10),
+            Background = GlyphBg,
+            Child = iconText,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 10, 0),
+        };
+
+        var textCol = new StackPanel { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Spacing = 2 };
+        textCol.Children.Add(new TextBlock { Text = name, FontSize = 13.5, FontWeight = FontWeight.SemiBold });
+        textCol.Children.Add(new TextBlock { Text = desc, FontSize = 11, Opacity = 0.5, TextWrapping = TextWrapping.Wrap });
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(iconBox, 0);
+        Grid.SetColumn(textCol, 1);
+        grid.Children.Add(iconBox);
+        grid.Children.Add(textCol);
+
+        var card = new Border { Classes = { "wcard" }, Tag = key, Child = grid };
+
+        if (trackState)
+        {
+            var dot = new Ellipse
+            {
+                Width = 7,
+                Height = 7,
+                Fill = DotOff,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+            };
+            Grid.SetColumnSpan(dot, 2);
+            grid.Children.Add(dot);
+            _cards[key] = card;
+            _dots[key] = dot;
+        }
+
+        card.PointerPressed += (_, e) =>
+        {
+            if (!IsLeftLike(e)) return;
+            e.Handled = true;
+            if (onClick != null) onClick();
+            else ToggleWidget(key);
+        };
+
+        return card;
+    }
+
+    // ============================================================
+    // 状态刷新（右上角小圆点：亮 = 已开启；卡片描边高亮）
+    // ============================================================
+    private void RefreshStates()
     {
         try
         {
-            var dir = System.IO.Path.Combine(SBtools.Models.ConfigManager.AppDataDir, "cover_cache");
-            System.IO.Directory.CreateDirectory(dir);
-            var file = System.IO.Path.Combine(dir, seed + ".jpg");
-
-            byte[] bytes;
-            if (System.IO.File.Exists(file))
+            foreach (var kv in _cards)
             {
-                bytes = await System.IO.File.ReadAllBytesAsync(file);
+                bool open = IsOpen(kv.Key);
+                kv.Value.Classes.Set("active", open);
+                if (_dots.TryGetValue(kv.Key, out var d)) d.Fill = open ? DotOn : DotOff;
             }
-            else
-            {
-                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-                bytes = await http.GetByteArrayAsync($"https://picsum.photos/seed/{seed}/330/184");
-                try { await System.IO.File.WriteAllBytesAsync(file, bytes); } catch { } // 缓存失败不影响显示
-            }
-
-            using var ms = new System.IO.MemoryStream(bytes);
-            var bmp = new Avalonia.Media.Imaging.Bitmap(ms);
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { img.Source = bmp; img.Opacity = 1; });
         }
         catch { }
     }
 
+    private bool IsOpen(string key)
+    {
+        if (key == "dock") return DockWindow.Instance != null;
+        if (TargetOf(key) is { } t) return SimpleWidgetWindow.FindOpen(t.Kind, t.Title) != null;
+        return false;
+    }
+
+    // ============================================================
+    // 开关（与旧逻辑一致）
+    // ============================================================
     /// <summary>卡片 key → 对应窗口的 Kind+标题（与创建时一致，才能和会话恢复出来的窗对上）</summary>
     private static (SimpleWidgetWindow.Kind Kind, string Title)? TargetOf(string key) => key switch
     {
@@ -193,21 +280,15 @@ public partial class WidgetView : UserControl
         _ => null,
     };
 
-    /// <summary>点击开启，再次点击关闭（会话恢复出来的窗也算“已开”，不再是重复新开）</summary>
-    private void Widget_Click(object? sender, RoutedEventArgs e)
+    private void ToggleWidget(string key)
     {
         try
         {
-            var key = (sender as Button)?.Tag as string ?? "";
-
             if (key == "dock")
             {
-                if (DockWindow.Instance != null)
-                {
-                    DockWindow.Instance.Close();
-                    MainWindow.PushToast("小组件", "Aqua Dock 已关闭", 2);
-                }
+                if (DockWindow.Instance != null) DockWindow.Instance.Close();
                 else DockWindow.ShowOrCreate();
+                RefreshStates();
                 return;
             }
 
@@ -215,7 +296,7 @@ public partial class WidgetView : UserControl
             {
                 exist.Close();
                 if (key == "rest") StopRestTimer();
-                MainWindow.PushToast("小组件", "已关闭", 2);
+                RefreshStates();
                 return;
             }
 
@@ -224,7 +305,7 @@ public partial class WidgetView : UserControl
                 "perf" => New(SimpleWidgetWindow.Kind.Perf, "性能监控"),
                 "clock" => New(SimpleWidgetWindow.Kind.Clock, "时钟"),
                 "gaokao" => New(SimpleWidgetWindow.Kind.Countdown, "高考倒计时",
-                    c => { var t = new DateTime(DateTime.Now.Year, 6, 7); if (DateTime.Now > t) t = t.AddYears(1); c.Target = t; }),
+                    c => { var dt = new DateTime(DateTime.Now.Year, 6, 7); if (DateTime.Now > dt) dt = dt.AddYears(1); c.Target = dt; }),
                 "countdown" => New(SimpleWidgetWindow.Kind.Countdown, "倒计时", c => c.Target = DateTime.Now.AddDays(30)),
                 "gallery" => New(SimpleWidgetWindow.Kind.Gallery, "随机涩图"),
                 "dice" => New(SimpleWidgetWindow.Kind.Dice, "骰子", c => c.DiceFaces = 6),
@@ -240,12 +321,12 @@ public partial class WidgetView : UserControl
                 "memwatch" => New(SimpleWidgetWindow.Kind.Battery, "内存占用"), // 复用布局
                 _ => throw new ArgumentException(key),
             };
-            MainWindow.PushToast("小组件", "已开启", 2);
+
+            RefreshStates();
         }
         catch (Exception ex)
         {
-            var k = (sender as Button)?.Tag as string ?? "?";
-            LogService.Log($"小组件[{k}]打开失败: {ex.Message}", "小组件");
+            LogService.Log($"小组件[{key}]打开失败: {ex.Message}", "小组件");
             MainWindow.PushToast("错误", $"小组件打开失败：{ex.Message}", 4);
         }
     }
@@ -273,7 +354,7 @@ public partial class WidgetView : UserControl
         var w = New(SimpleWidgetWindow.Kind.Quote, "休息提醒");
         _restTimer = new System.Timers.Timer(20 * 60_000) { AutoReset = true };
         int n = 0;
-        _restTimer.Elapsed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        _restTimer.Elapsed += (_, _) => Dispatcher.UIThread.Post(() =>
         {
             n++;
             MainWindow.PushToast("休息提醒", $"已专注 {20 * n} 分钟，喝水休息一下眼睛！", 8);

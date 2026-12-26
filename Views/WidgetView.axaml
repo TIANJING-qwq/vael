@@ -1,24 +1,77 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ea="using:Avalonia.Animation.Easings"
              x:Class="SBtools.Views.WidgetView">
-    <ScrollViewer>
-        <StackPanel Margin="24,16" Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
 
-            <TextBlock Text="小组件" FontSize="28" FontWeight="Bold" />
-            <TextBlock Text="悬浮窗 · 趣味 · 实用 · 高颜值 · 样式自定义" Opacity="0.6" FontSize="13" />
+    <UserControl.Styles>
+        <!-- 小组件卡片 -->
+        <Style Selector="Border.wcard">
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Width" Value="196"/>
+            <Setter Property="Height" Value="96"/>
+            <Setter Property="Padding" Value="12,11"/>
+            <Setter Property="Margin" Value="0,0,10,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="RenderTransform" Value="translateY(0px)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22">
+                        <TransformOperationsTransition.Easing>
+                            <ea:CubicEaseOut/>
+                        </TransformOperationsTransition.Easing>
+                    </TransformOperationsTransition>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.wcard:pointerover">
+            <Setter Property="RenderTransform" Value="translateY(-3px)"/>
+            <Setter Property="BoxShadow" Value="0 8 22 rgba(0,0,0,0.28)"/>
+        </Style>
+        <Style Selector="Border.wcard.active">
+            <Setter Property="BorderBrush" Value="#7A5AABFF"/>
+        </Style>
 
-            <!-- 材质选择 -->
+        <!-- 材质选择胶囊 -->
+        <Style Selector="Button.chip">
+            <Setter Property="Padding" Value="14,5"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CornerRadius" Value="999"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.chip.on">
+            <Setter Property="Background" Value="#2A5AABFF"/>
+            <Setter Property="BorderBrush" Value="#8A5AABFF"/>
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24,18,24,26" MaxWidth="820" Spacing="10" HorizontalAlignment="Stretch">
+
+            <StackPanel Spacing="2">
+                <TextBlock Text="小组件" FontSize="28" FontWeight="Bold"/>
+                <TextBlock Text="点一下开启 · 再点关闭 · 拖动移动 · 右键小组件改设置"
+                           FontSize="13" Opacity="0.6"/>
+            </StackPanel>
+
+            <!-- 材质 -->
             <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="10" Padding="16">
-                <StackPanel Spacing="10">
-                    <TextBlock Text="小组件材质（云母 / 亚克力 / 液态玻璃，与主界面同源）" FontSize="15" FontWeight="SemiBold" />
+                    BorderThickness="1" CornerRadius="10" Padding="14,9">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="材质" FontSize="12" Opacity="0.55" VerticalAlignment="Center"/>
                     <WrapPanel x:Name="MaterialPanel"/>
-                    <TextBlock Text="左键=动作 · 拖动移动 · 右键=配置与置顶 · 涩图中键=上一张 · 退出自动记忆全部小组件" FontSize="12" Opacity="0.55"/>
                 </StackPanel>
             </Border>
 
-            <WrapPanel x:Name="WidgetGrid"/>
+            <!-- 分类卡片组 -->
+            <StackPanel x:Name="SectionsPanel" Spacing="2" Margin="0,4,0,0"/>
 
         </StackPanel>
     </ScrollViewer>
