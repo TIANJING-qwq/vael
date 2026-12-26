@@ -14,6 +14,17 @@ public partial class UpdateView : UserControl
     public UpdateView()
     {
         InitializeComponent();
+
+        // 多语：版本行前缀（Run 不参与整树翻译，单独处理）
+        if (LocalizationService.IsEnglish)
+        {
+            try
+            {
+                if (this.FindControl<TextBlock>("VersionPrefixText") is { } vp) vp.Text = "Version ";
+                if (this.FindControl<TextBlock>("CodePrefixText") is { } cp) cp.Text = " · Codename ";
+            }
+            catch { }
+        }
         RefreshInfo();
         Loaded += (_, _) => { RefreshInfo(); _ = LoadChangelogAsync(); };
     }
@@ -70,7 +81,7 @@ public partial class UpdateView : UserControl
 
         var toggle = new Button
         {
-            Content = $"展开更早的 {entries.Count - 1} 个版本",
+            Content = LocalizationService.IsEnglish ? $"Show {entries.Count - 1} older versions" : $"展开更早的 {entries.Count - 1} 个版本",
             FontSize = 12,
             Padding = new Avalonia.Thickness(14, 6),
             CornerRadius = new Avalonia.CornerRadius(8),
@@ -82,7 +93,7 @@ public partial class UpdateView : UserControl
             older.IsVisible = !older.IsVisible;
             toggle.Content = older.IsVisible
                 ? "收起更早的版本"
-                : $"展开更早的 {entries.Count - 1} 个版本";
+                : (LocalizationService.IsEnglish ? $"Show {entries.Count - 1} older versions" : $"展开更早的 {entries.Count - 1} 个版本");
         };
 
         ChangelogPanel.Children.Add(toggle);
@@ -128,6 +139,12 @@ public partial class UpdateView : UserControl
     /// <summary>离线回退：内置版本日志（在线获取失败时显示）</summary>
     private static List<(string Tag, string Body)> FallbackChangelog { get; } = new()
     {
+        ("0.9.3", """
+            • 液态玻璃真正修好：SKSL 圆角矩形 SDF 写错（内部整片 edge=1 → 全被提亮成灰白边），重写 SDF + 缩小折射/高光带；玻璃层改全幅（padding 挪到内容层）、去掉 SCA accent
+            • 骰子改成真实 3×3 点数骰面模型 + 滚动抖动动画（不再只有数字在跳）
+            • 17 个小组件图标从坏掉的 Segoe 字形（好几个渲染成白点/白方块）换成真 emoji 图标
+            • 多语收尾：Update 页「当前版本/代号」「展开更早 N 个版本」、About 状态、Network 本地/公网 IP 英文化
+            """),
         ("0.9.2", """
             • 小组件画廊卡片宽 232px：三列排布（240px 时内容区排不下 3 列，英文长名仍被压缩）
             """),

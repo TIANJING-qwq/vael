@@ -14,10 +14,12 @@
                 </Border>
             </StackPanel>
 
-            <TextBlock FontSize="14" Opacity="0.85">
-                <Run Text="当前版本 " /><Run x:Name="VerRun" Text="0.0.0" FontWeight="SemiBold" />
-                <Run Text="  ·  代号 " /><Run x:Name="CodenameRun" Text="-" FontWeight="SemiBold" />
-            </TextBlock>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock x:Name="VersionPrefixText" FontSize="14" Opacity="0.85" Text="当前版本 " VerticalAlignment="Center" />
+                <TextBlock x:Name="VerRun" FontSize="14" Opacity="0.85" Text="0.0.0" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock x:Name="CodePrefixText" FontSize="14" Opacity="0.85" Text="  ·  代号 " VerticalAlignment="Center" />
+                <TextBlock x:Name="CodenameRun" FontSize="14" Opacity="0.85" Text="-" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
 
             <!-- 操作区（ClassIsland 式：主按钮实心 + 次按钮描边） -->
             <StackPanel Orientation="Horizontal" Spacing="10">

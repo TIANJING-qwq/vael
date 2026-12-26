@@ -201,7 +201,7 @@
                         </Grid>
                         <TextBlock x:Name="UpdateCardBody"
                                    FontSize="12.5" Opacity="0.72" TextWrapping="Wrap" MaxLines="9"
-                                   Text="• 多语大补全：英文词典 977 → 1958 条，覆盖常见问题 / 系统优化 / 动态文案&#10;• 小组件材质重做：渐变玻璃卡片（云母/亚克力/液态玻璃）· 画廊卡片加宽"/>
+                                   Text="• 液态玻璃真正生效：修好 SKSL 圆角 SDF（不再灰白边）+ 全幅玻璃层&#10;• 骰子改成 3×3 点数模型 + 抖动动画 · 17 个小组件图标换成真图标 · 多语收尾"/>
                     </StackPanel>
                 </Border>
 

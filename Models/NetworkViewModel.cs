@@ -149,7 +149,7 @@ public class NetworkViewModel : ReactiveObject
             StatusText = connected ? "已连接 ✓" : "未连接 ✗";
             StatusColor = connected ? "Green" : "Red";
 
-            IpInfo = $"本地IP: {info.LocalIp} | 公网IP: {info.PublicIp}";
+            IpInfo = Services.LocalizationService.IsEnglish ? $"Local IP: {info.LocalIp} | Public IP: {info.PublicIp}" : $"本地IP: {info.LocalIp} | 公网IP: {info.PublicIp}";
             AttemptCount = _monitor.AttemptCount;
         }
         catch { }

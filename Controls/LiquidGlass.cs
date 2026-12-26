@@ -161,36 +161,43 @@ uniform float3 tint;
 uniform float tintA;
 
 float4 main(float2 p) {
-    // 圆角矩形最近点 → 外向法线
-    float2 c = clamp(p, float2(radius, radius), size - float2(radius, radius));
-    float2 diff = p - c;
-    float dist = length(diff);
-    float2 n = dist > 0.0001 ? (diff / dist) : float2(0.0);
+    float2 half = size * 0.5;
+    // 圆角矩形有符号距离：sd<0 在内部，-sd 就是到边界的距离
+    float2 q = abs(p - half) - (half - float2(radius, radius));
+    float sd = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+    float dist = max(0.0, -sd);
 
-    // 边缘带权重：clamp 版 smoothstep（SKSL 无 smoothstep）
-    float t = clamp(dist / band, 0.0, 1.0);
+    // 边缘带权重：只有贴近边界 band 像素内才亮（旧版公式写错 → 整块玻璃全被提亮成灰白）
+    float t = clamp(dist / max(band, 0.001), 0.0, 1.0);
     float edge = 1.0 - t * t * (3.0 - 2.0 * t);
 
-    // ★ 真折射：边缘处采样点向玻璃内侧收（背景被玻璃边缘弯折）
+    // 指向外侧的法线：直边取轴向，圆角取径向
+    float2 nn = p - clamp(p, float2(radius, radius), size - float2(radius, radius));
+    float nl = length(nn);
+    float2 dir = p - half;
+    float dl = max(length(dir), 0.0001);
+    float2 n = nl > 0.0001 ? nn / nl : dir / dl;
+
+    // 真折射：边缘处采样点向玻璃内侧收（背景被玻璃边缘弯折）
     float2 sp = p - n * (strength * edge);
 
-    // 色散：R/B 通道沿法线再错开一点（真玻璃的彩虹边）
+    // 色散：R/B 通道沿法线再错开一点
     float ca = strength * 0.13 * edge;
     float4 col = sample(content, sp);
     col.r = sample(content, sp - n * ca).r;
     col.b = sample(content, sp + n * ca).b;
 
-    // 顶缘镜面高光（光来自左上）
+    // 顶缘镜面高光（光来自左上） + 底缘内阴影
     float lit = clamp(dot(n, normalize(float2(-0.5, -0.86))), 0.0, 1.0);
-    col.rgb += edge * edge * (0.10 + 0.32 * lit);
-    // 底缘内阴影
-    col.rgb *= 1.0 - edge * clamp(n.y, 0.0, 1.0) * 0.20;
+    col.rgb += edge * edge * (0.04 + 0.14 * lit);
+    col.rgb *= 1.0 - edge * clamp(n.y, 0.0, 1.0) * 0.18;
     // 轻染色
     col.rgb = col.rgb * (1.0 - tintA) + tint * tintA;
     col.a = 1.0;
     return col;
 }
 ";
+
 
     private static SKRuntimeEffect? _effect;
     private static bool _effectTried;
@@ -318,8 +325,8 @@ float4 main(float2 p) {
         base.Render(context);
     }
 
-    private static float AutoStrength(Rect r) => Math.Clamp((float)Math.Min(r.Width, r.Height) * 0.20f, 6f, 22f);
-    private static float Band(Rect r) => Math.Clamp((float)Math.Min(r.Width, r.Height) * 0.42f, 10f, 34f);
+    private static float AutoStrength(Rect r) => Math.Clamp((float)Math.Min(r.Width, r.Height) * 0.10f, 4f, 12f);
+    private static float Band(Rect r) => Math.Clamp((float)Math.Min(r.Width, r.Height) * 0.20f, 8f, 18f);
 
     private static PixelRect GetScreenBounds(Window win)
     {

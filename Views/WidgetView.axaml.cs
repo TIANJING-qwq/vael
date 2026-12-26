@@ -22,26 +22,26 @@ public partial class WidgetView : UserControl
     // 组件目录：(key, Segoe Fluent 字形, 名称, 说明, 分类)
     private static readonly (string Key, string Glyph, string Name, string Desc, string Cat)[] Catalog =
     {
-        ("clock",     "\uE823", "数字时钟",   "时:分:秒 · 日期星期",      "时间"),
-        ("gaokao",    "\uE787", "高考倒计时", "按天倒计时，可改目标",      "时间"),
-        ("countdown", "\uE91F", "自定义倒计时", "目标日期 / 时间提醒",     "时间"),
-        ("pomodoro",  "\uE91F", "番茄钟",     "25 分钟专注 + 休息",       "时间"),
-        ("rest",      "\uE823", "休息提醒",   "每 20 分钟提醒喝水",       "时间"),
+        ("clock",     "🕐", "数字时钟",   "时:分:秒 · 日期星期",      "时间"),
+        ("gaokao",    "📅", "高考倒计时", "按天倒计时，可改目标",      "时间"),
+        ("countdown", "⏳", "自定义倒计时", "目标日期 / 时间提醒",     "时间"),
+        ("pomodoro",  "🍅", "番茄钟",     "25 分钟专注 + 休息",       "时间"),
+        ("rest",      "☕", "休息提醒",   "每 20 分钟提醒喝水",       "时间"),
 
-        ("perf",      "\uE70F", "性能监控",   "CPU · 内存 · 网速",         "系统"),
-        ("battery",   "\uE83F", "电池",       "电量 + 充电状态",           "系统"),
-        ("disk",      "\uE74E", "磁盘余量",   "C 盘剩余空间",              "系统"),
-        ("memwatch",  "\uE999", "内存曲线",   "60 秒内存占用曲线",          "系统"),
+        ("perf",      "📈", "性能监控",   "CPU · 内存 · 网速",         "系统"),
+        ("battery",   "🔋", "电池",       "电量 + 充电状态",           "系统"),
+        ("disk",      "💾", "磁盘余量",   "C 盘剩余空间",              "系统"),
+        ("memwatch",  "📉", "内存曲线",   "60 秒内存占用曲线",          "系统"),
 
-        ("dice",      "\uE8FD", "骰子",       "点击投掷，可改面数",         "趣味"),
-        ("coin",      "\uE8EC", "抛硬币",     "点击上抛旋转",              "趣味"),
-        ("quote",     "\uE8BD", "一言卡片",   "点击换一句",                "趣味"),
-        ("gallery",   "\uE91B", "随机梗图",   "点击换图 · 中键上一张",      "趣味"),
+        ("dice",      "🎲", "骰子",       "点击投掷，可改面数",         "趣味"),
+        ("coin",      "🪙", "抛硬币",     "点击上抛旋转",              "趣味"),
+        ("quote",     "💬", "一言卡片",   "点击换一句",                "趣味"),
+        ("gallery",   "🖼", "随机梗图",   "点击换图 · 中键上一张",      "趣味"),
 
-        ("calc",      "\uE8EF", "计算器",     "按键式计算",                "工具"),
-        ("roll",      "\uE716", "随机点名",   "老虎机式抽取",              "工具"),
-        ("question",  "\uE8A5", "随机题号",   "1~N 随机抽号",              "工具"),
-        ("dock",      "\uE718", "Aqua Dock",  "macOS 风程序坞",            "工具"),
+        ("calc",      "🧮", "计算器",     "按键式计算",                "工具"),
+        ("roll",      "🎯", "随机点名",   "老虎机式抽取",              "工具"),
+        ("question",  "🔢", "随机题号",   "1~N 随机抽号",              "工具"),
+        ("dock",      "🚀", "Aqua Dock",  "macOS 风程序坞",            "工具"),
     };
 
     private static readonly string[] CategoryOrder = { "时间", "系统", "趣味", "工具" };
@@ -55,7 +55,7 @@ public partial class WidgetView : UserControl
     private static readonly IBrush DotOn = new SolidColorBrush(Color.Parse("#4CC2FF"));
     private static readonly IBrush DotOff = new SolidColorBrush(Color.Parse("#33FFFFFF"));
     private static readonly IBrush GlyphBg = new SolidColorBrush(Color.Parse("#1E5AABFF"));
-    private static readonly FontFamily GlyphFont = new("Segoe Fluent Icons,Segoe MDL2 Assets");
+    private static readonly FontFamily GlyphFont = new("Segoe UI Emoji,Segoe Fluent Icons,Segoe MDL2 Assets");
 
     // ===== 插件注册的卡片（静态注册表，页面每次重建都重新挂载） =====
     private static readonly List<(string PluginId, string Title, string Desc, string Icon, Action Click)> _pluginCards = new();

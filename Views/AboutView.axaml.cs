@@ -75,7 +75,7 @@ public partial class AboutView : UserControl
         Prep(FooterNote, 6);
 
         LineVersion.Text = DisplayVersion;
-        UpdateStatusText.Text = $"当前版本 {DisplayVersion} · 检查是否有新版本";
+        UpdateStatusText.Text = LocalizationService.IsEnglish ? $"Current version {DisplayVersion} · check for updates" : $"当前版本 {DisplayVersion} · 检查是否有新版本";
 
         // 隐藏彩蛋：连点图标 5 次
         AppIconWrap.PointerPressed += Logo_PointerPressed;

@@ -94,7 +94,7 @@ public partial class SimpleWidgetWindow : Window
         BorderThickness = new Avalonia.Thickness(1),
         Margin = new Avalonia.Thickness(0),
         ClipToBounds = true,
-        Padding = new Avalonia.Thickness(14),
+        Padding = new Avalonia.Thickness(0),
     };
     private readonly TextBlock _big = new() { FontSize = 24, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _sub = new() { FontSize = 11, Opacity = 0.65, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap };
@@ -131,7 +131,7 @@ public partial class SimpleWidgetWindow : Window
         Background = Brushes.Transparent;
         Topmost = true;
 
-        var panel = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        var panel = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Avalonia.Thickness(14) };
 
         // 标题栏（拖动移动 + 关闭）
         var head = new Grid();
@@ -192,6 +192,13 @@ public partial class SimpleWidgetWindow : Window
                 panel.Children.Add(_big);
                 break;
         }
+        if (kind == Kind.Dice)
+        {
+            _big.IsVisible = false;
+            _die = BuildDie();
+            panel.Children.Add(_die);
+            ShowDieFace(6);
+        }
         panel.Children.Add(_sub);
 
         // 数字时钟：字号加大（主读数更醒目）
@@ -201,7 +208,7 @@ public partial class SimpleWidgetWindow : Window
         // 背景层 + 可读性纱层 + 真折射玻璃层 + 内容层
         _backdrop = new Image { Stretch = Stretch.Fill, Opacity = 0 };
         _scrim = new Border { Opacity = 0 }; // 压暗纱层，保证文字对比度
-        _liquid = new Controls.LiquidGlass { CornerRadius = 18, IsVisible = false };
+        _liquid = new Controls.LiquidGlass { CornerRadius = 20, IsVisible = false };
         var grid = new Grid();
         grid.Children.Add(_backdrop);
         grid.Children.Add(_scrim);
@@ -332,16 +339,35 @@ public partial class SimpleWidgetWindow : Window
         }
         catch { }
 
-        var brush = new LinearGradientBrush
+        if (_mat.Gloss)
         {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-        };
-        brush.GradientStops.Add(new GradientStop(Color.Parse(_mat.GradFrom), 0));
-        brush.GradientStops.Add(new GradientStop(Color.Parse(_mat.GradTo), 1));
-        _card.Background = brush;
-        _card.BorderBrush = Brush.Parse(_mat.Gloss ? "#40FFFFFF" : "#2EFFFFFF");
-        _card.BorderThickness = new Avalonia.Thickness(1);
+            // ★ 真·液态玻璃：LiquidGlass（SKSL 采样壁纸 + 边缘折射）铺满整张卡。
+            //   之前白边/裁字的根因：卡片 padding 把玻璃层缩进 14px、外加 SCA accent 发白 → 现改为全幅玻璃 + 内容层内边距
+            _card.Background = null;
+            _card.BorderBrush = Brush.Parse("#40FFFFFF");
+            _card.BorderThickness = new Avalonia.Thickness(1);
+            if (_liquid != null)
+            {
+                _liquid.IsVisible = true;
+                _liquid.CornerRadius = 20;
+                _liquid.Strength = 0;      // 0 = 按控件尺寸自动
+                _liquid.TintOpacity = 0.22; // 稍深染色，玻璃上文字更清晰
+            }
+        }
+        else
+        {
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+            };
+            brush.GradientStops.Add(new GradientStop(Color.Parse(_mat.GradFrom), 0));
+            brush.GradientStops.Add(new GradientStop(Color.Parse(_mat.GradTo), 1));
+            _card.Background = brush;
+            _card.BorderBrush = Brush.Parse("#2EFFFFFF");
+            _card.BorderThickness = new Avalonia.Thickness(1);
+            if (_liquid != null) _liquid.IsVisible = false;
+        }
 
         SetForegrounds(_card, _mat.ForeBrush);
         StopLiquid();
@@ -785,12 +811,102 @@ public partial class SimpleWidgetWindow : Window
         _pick = t;
     }
 
+    // ============================================================
+    // 骰子模型：3×3 点数骰面（不是只有数字）
+    // ============================================================
+    private Border? _die;
+    private readonly Ellipse[] _diePips = new Ellipse[9];
+
+    private Border BuildDie()
+    {
+        var grid = new Grid
+        {
+            Width = 46, Height = 46,
+            RowDefinitions = new RowDefinitions("*,*,*"),
+            ColumnDefinitions = new ColumnDefinitions("*,*,*"),
+        };
+        for (int i = 0; i < 9; i++)
+        {
+            var pip = new Ellipse
+            {
+                Width = 8, Height = 8,
+                Fill = new SolidColorBrush(Color.Parse("#15181F")),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                IsVisible = false,
+            };
+            Grid.SetRow(pip, i / 3);
+            Grid.SetColumn(pip, i % 3);
+            _diePips[i] = pip;
+            grid.Children.Add(pip);
+        }
+        var die = new Border
+        {
+            Width = 68, Height = 68,
+            CornerRadius = new Avalonia.CornerRadius(14),
+            Background = new SolidColorBrush(Color.Parse("#F7F9FC")),
+            Child = grid,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            BoxShadow = new BoxShadows(new BoxShadow { OffsetX = 0, OffsetY = 5, Blur = 14, Color = Color.Parse("#70000000") }),
+            RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+            Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        die.PointerPressed += (_, e) => { if (IsLeftLikeAt(die, e)) { Action(); e.Handled = true; } };
+        return die;
+    }
+
+    private void ShowDieFace(int n)
+    {
+        int[] idx = n switch
+        {
+            1 => new[] { 4 },
+            2 => new[] { 0, 8 },
+            3 => new[] { 0, 4, 8 },
+            4 => new[] { 0, 2, 6, 8 },
+            5 => new[] { 0, 2, 4, 6, 8 },
+            6 => new[] { 0, 2, 3, 5, 6, 8 },
+            _ => Array.Empty<int>(),
+        };
+        for (int i = 0; i < 9; i++) _diePips[i].IsVisible = Array.IndexOf(idx, i) >= 0;
+    }
+
+    private void RollDice()
+    {
+        _pick?.Stop();
+        var dt = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(55) };
+        int i = 0;
+        dt.Tick += (_, _) =>
+        {
+            i++;
+            if (i >= 14)
+            {
+                dt.Stop();
+                ShowDieFace(_rnd.Next(1, 7));
+                if (_die != null) _die.RenderTransform = new RotateTransform(0);
+                _sub.Text = LocalizationService.IsEnglish
+                    ? "Tap to roll again · right-click to configure"
+                    : "点击再掷 · 右键配置";
+                return;
+            }
+            ShowDieFace(_rnd.Next(1, 7));
+            if (_die != null) _die.RenderTransform = new RotateTransform((i % 2 == 0 ? 1 : -1) * (9 + _rnd.Next(7)));
+            dt.Interval = TimeSpan.FromMilliseconds(45 + i * 6);
+        };
+        dt.Start();
+        _pick = dt;
+    }
+
     private void Action()
     {
         switch (_kind)
         {
             case Kind.Dice:
             {
+                if (_die != null)
+                {
+                    RollDice();
+                    break;
+                }
                 var faces = _cfg.DiceFaces;
                 var pool = Enumerable.Range(1, faces).Select(n => $"{n}").ToArray();
                 AnimatedPick(pool, () => $"{_rnd.Next(1, faces + 1)} 点", $"{faces} 面骰 · 点击再掷 · 右键配置");
