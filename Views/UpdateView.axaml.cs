@@ -99,6 +99,11 @@ public partial class UpdateView : UserControl
     /// <summary>离线回退：内置版本日志（在线获取失败时显示）</summary>
     private static List<(string Tag, string Body)> FallbackChangelog { get; } = new()
     {
+        ("0.6.3", """
+            • 关于页响应式修复：窗口缩到最小宽度(800)时，标题/描述自动换行、元信息条换行、
+              三张成员卡改为等分网格，不再被右侧裁切
+            · 同时把插件页「已禁用」徽标、关于页 v0.6.3 版本号带进此版
+            """),
         ("0.6.2", """
             • 关于页全新设计：极光主视觉（径向光斑 6s 缓慢漂移）、字标逐字上浮、成员卡悬停轻抬 / 头像放大光晕、
               底部 GitHub + 检查更新操作区、页脚版权；全页入场按主视觉→字标→标牌→成员卡→操作区错峰，Cubic/Exponential 无过冲缓动

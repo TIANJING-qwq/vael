@@ -168,14 +168,15 @@
                                        FontWeight="SemiBold" Margin="2,0,0,2"/>
 
                             <TextBlock Name="LineDesc" Text="多功能 Windows 工具箱 · 桌面小组件 · 系统优化 · 插件开放"
-                                       FontSize="13" Foreground="#D9FFFFFF" Margin="2,0,0,0"/>
+                                       FontSize="13" Foreground="#D9FFFFFF" Margin="2,0,0,0"
+                                       TextWrapping="Wrap"/>
 
                             <StackPanel Name="BadgeRow" Orientation="Horizontal" Spacing="8" Margin="2,8,0,0">
                                 <Border Background="#F59E0B" CornerRadius="999" Padding="11,4">
                                     <TextBlock Text="测试版" FontSize="11" Foreground="Black" FontWeight="SemiBold"/>
                                 </Border>
                                 <Border Classes="pill">
-                                    <TextBlock Name="LineVersion" Text="v0.6.2" FontSize="11" Foreground="White"/>
+                                    <TextBlock Name="LineVersion" Text="v0.6.3" FontSize="11" Foreground="White"/>
                                 </Border>
                                 <Border Classes="pill">
                                     <TextBlock Text="BSD-3 开源" FontSize="11" Foreground="White"/>
@@ -186,15 +187,14 @@
                 </Grid>
             </Border>
 
-            <!-- ============ 元信息条 ============ -->
-            <StackPanel Name="MetaStrip" Opacity="0" Orientation="Horizontal" Spacing="8"
-                        HorizontalAlignment="Center">
-                <TextBlock Text="基于 C# / .NET 8 + Avalonia UI 构建" FontSize="12" Opacity="0.62"/>
-                <TextBlock Text="·" FontSize="12" Opacity="0.28"/>
-                <TextBlock Text="Vael 项目组制作" FontSize="12" Opacity="0.62"/>
-                <TextBlock Text="·" FontSize="12" Opacity="0.28"/>
-                <TextBlock Text="开源 · 无广告 · 不收集数据" FontSize="12" Opacity="0.45"/>
-            </StackPanel>
+            <!-- ============ 元信息条（窄窗口自动换行） ============ -->
+            <WrapPanel Name="MetaStrip" Opacity="0" HorizontalAlignment="Center">
+                <TextBlock Text="基于 C# / .NET 8 + Avalonia UI 构建" FontSize="12" Opacity="0.62" Margin="0,0,8,2"/>
+                <TextBlock Text="·" FontSize="12" Opacity="0.28" Margin="0,0,8,2"/>
+                <TextBlock Text="Vael 项目组制作" FontSize="12" Opacity="0.62" Margin="0,0,8,2"/>
+                <TextBlock Text="·" FontSize="12" Opacity="0.28" Margin="0,0,8,2"/>
+                <TextBlock Text="开源 · 无广告 · 不收集数据" FontSize="12" Opacity="0.45" Margin="0,0,8,2"/>
+            </WrapPanel>
 
             <!-- ============ 制作人员 ============ -->
             <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
@@ -209,9 +209,9 @@
                     </StackPanel>
 
                     <Grid>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
+                        <Grid ColumnDefinitions="*,*,*" HorizontalAlignment="Stretch">
                             <!-- TIANJING -->
-                            <Border Classes="member" Name="Profile0" Width="150" Padding="10,16">
+                            <Border Grid.Column="0" Classes="member" Name="Profile0" Padding="8,16" Margin="3,0">
                                 <StackPanel Spacing="7" HorizontalAlignment="Center">
                                     <Border Classes="avatar" Width="72" Height="72" CornerRadius="36"
                                             ClipToBounds="True" HorizontalAlignment="Center"
@@ -228,7 +228,7 @@
                             </Border>
 
                             <!-- deepseek -->
-                            <Border Classes="member" Name="Profile1" Width="150" Padding="10,16">
+                            <Border Grid.Column="1" Classes="member" Name="Profile1" Padding="8,16" Margin="3,0">
                                 <StackPanel Spacing="7" HorizontalAlignment="Center">
                                     <Border Classes="avatar" Width="72" Height="72" CornerRadius="36"
                                             ClipToBounds="True" HorizontalAlignment="Center"
@@ -245,7 +245,7 @@
                             </Border>
 
                             <!-- shinecy -->
-                            <Border Classes="member" Name="Profile2" Width="150" Padding="10,16">
+                            <Border Grid.Column="2" Classes="member" Name="Profile2" Padding="8,16" Margin="3,0">
                                 <StackPanel Spacing="7" HorizontalAlignment="Center">
                                     <Border Classes="avatar" Width="72" Height="72" CornerRadius="36"
                                             ClipToBounds="True" HorizontalAlignment="Center">
@@ -259,7 +259,7 @@
                                     </Border>
                                 </StackPanel>
                             </Border>
-                        </StackPanel>
+                        </Grid>
 
                         <!-- 彩蛋：气泡 + 白饭（相对坐标仍以头像 72px 为基准） -->
                         <Canvas x:Name="EggCanvas" IsHitTestVisible="False">
