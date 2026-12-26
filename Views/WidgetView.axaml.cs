@@ -276,7 +276,7 @@ public partial class WidgetView : UserControl
         _restTimer.Elapsed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             n++;
-            MainWindow.PushToast("💧", $"已专注 {20 * n} 分钟，喝水休息一下眼睛！", 8);
+            MainWindow.PushToast("休息提醒", $"已专注 {20 * n} 分钟，喝水休息一下眼睛！", 8);
         });
         _restTimer.Start();
         w.Closed += (_, _) => StopRestTimer(); // 关窗即停，不再后台空转弹提醒

@@ -274,7 +274,13 @@ public partial class MainWindow : Window
 
     private void UpdateBackButtonState()
     {
-        try { NavView.IsBackEnabled = ContentFrame.Content is not null and not FeaturesView; }
+        try
+        {
+            var isRoot = ContentFrame.Content is null or FeaturesView;
+            NavView.IsBackEnabled = !isRoot;
+            // 首页不显示返回箭头（Fluent 惯例：根页没有"返回"可回）
+            NavView.IsBackButtonVisible = !isRoot;
+        }
         catch { }
     }
 

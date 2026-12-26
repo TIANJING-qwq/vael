@@ -55,45 +55,74 @@ public partial class UpdateView : UserControl
         catch { /* 保持内置 */ }
     }
 
-    /// <summary>渲染时间线（首条蓝点，其余灰点）</summary>
+    /// <summary>渲染时间线：最新一版默认展开，更早的版本折叠（点按钮展开，避免长日志变"文字墙"）</summary>
     private void RenderChangelog(List<(string Tag, string Body)> entries, bool online)
     {
         ChangelogPanel.Children.Clear();
-        for (int i = 0; i < entries.Count; i++)
+        if (entries.Count == 0) return;
+
+        ChangelogPanel.Children.Add(BuildReleaseEntry(entries[0], 0, online));
+        if (entries.Count == 1) return;
+
+        var older = new StackPanel { Spacing = 14, IsVisible = false };
+        for (int i = 1; i < entries.Count; i++)
+            older.Children.Add(BuildReleaseEntry(entries[i], i, online));
+
+        var toggle = new Button
         {
-            var (tag, body) = entries[i];
-            var header = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10 };
-            header.Children.Add(new Ellipse
-            {
-                Width = 8, Height = 8, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                Fill = new SolidColorBrush(i == 0
-                    ? Avalonia.Media.Color.Parse("#0078D4")
-                    : Avalonia.Media.Color.Parse("#999999")),
-            });
+            Content = $"展开更早的 {entries.Count - 1} 个版本",
+            FontSize = 12,
+            Padding = new Avalonia.Thickness(14, 6),
+            CornerRadius = new Avalonia.CornerRadius(8),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+        };
+        toggle.Click += (_, _) =>
+        {
+            older.IsVisible = !older.IsVisible;
+            toggle.Content = older.IsVisible
+                ? "收起更早的版本"
+                : $"展开更早的 {entries.Count - 1} 个版本";
+        };
+
+        ChangelogPanel.Children.Add(toggle);
+        ChangelogPanel.Children.Add(older);
+    }
+
+    private static Control BuildReleaseEntry((string Tag, string Body) entry, int index, bool online)
+    {
+        var (tag, body) = entry;
+        var header = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10 };
+        header.Children.Add(new Ellipse
+        {
+            Width = 8, Height = 8, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Fill = new SolidColorBrush(index == 0
+                ? Avalonia.Media.Color.Parse("#0078D4")
+                : Avalonia.Media.Color.Parse("#999999")),
+        });
+        header.Children.Add(new TextBlock
+        {
+            Text = "v" + tag, FontSize = 15, FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        });
+        if (index == 0)
             header.Children.Add(new TextBlock
             {
-                Text = "v" + tag, FontSize = 15, FontWeight = FontWeight.SemiBold,
+                Text = online ? "GitHub" : "内置",
+                FontSize = 11, Opacity = 0.5,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             });
-            if (i == 0)
-                header.Children.Add(new TextBlock
-                {
-                    Text = online ? "GitHub" : "内置",
-                    FontSize = 11, Opacity = 0.5,
-                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                });
 
-            var item = new StackPanel { Spacing = 4 };
-            item.Children.Add(header);
-            if (!string.IsNullOrWhiteSpace(body))
-                item.Children.Add(new TextBlock
-                {
-                    Text = body, FontSize = 13, Opacity = 0.75,
-                    Margin = new Avalonia.Thickness(18, 0, 0, 0),
-                    TextWrapping = TextWrapping.Wrap,
-                });
-            ChangelogPanel.Children.Add(item);
-        }
+        var item = new StackPanel { Spacing = 4 };
+        item.Children.Add(header);
+        if (!string.IsNullOrWhiteSpace(body))
+            item.Children.Add(new TextBlock
+            {
+                Text = body, FontSize = 13, Opacity = 0.75,
+                Margin = new Avalonia.Thickness(18, 0, 0, 0),
+                TextWrapping = TextWrapping.Wrap,
+            });
+        return item;
     }
 
     /// <summary>离线回退：内置版本日志（在线获取失败时显示）</summary>
