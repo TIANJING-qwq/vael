@@ -128,6 +128,9 @@ public partial class UpdateView : UserControl
     /// <summary>离线回退：内置版本日志（在线获取失败时显示）</summary>
     private static List<(string Tag, string Body)> FallbackChangelog { get; } = new()
     {
+        ("0.9.2", """
+            • 小组件画廊卡片宽 232px：三列排布（240px 时内容区排不下 3 列，英文长名仍被压缩）
+            """),
         ("0.9.1", """
             • 多语大补全：英文词典 977 → 1958 条——补齐 Windows 常见问题目录（456 条）、系统优化项目（250 条）、服务/弹窗/状态动态文案（507 条）
             • 英文模式每 800ms 重译整窗：覆盖动态赋值、虚拟化列表滚动新生成的条目；修复 FAQ 分类/计数、系统优化计数、状态日志等代码拼串
