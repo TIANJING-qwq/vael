@@ -20,16 +20,16 @@ using IOPath = System.IO.Path;
 namespace SBtools.Views;
 
 /// <summary>
-/// AquaDesk 风 Dock：底部玻璃程序坞。
-/// 图标悬停放大 + 邻居让位（高斯衰减曲线）、运行指示条、点击启动；
-/// 液态玻璃视觉与小组件材质联动；状态独立持久化。
-/// 左键空白拖动 / 右键配置 / 点击图标启动。
+/// Aqua Dock v2 —— 参照 / 抄 OpenDock (MIT, github.com/anujsingh-cse/opendock)：
+///   · DockLayoutEngine：raised-cosine 悬停放大 + 邻居让位（真实重排布局：窗口宽度跟随 / 居中锚定 / 图标底边对齐）
+///   · 点击运行中的应用：在前台→最小化，否则→恢复+置前；未运行→启动 + 弹跳
+///   · 运行指示点、右键配置、空白处拖动
 /// </summary>
 public class DockWindow : Window
 {
     public static DockWindow? Instance { get; private set; }
 
-    // ===== 持久化状态 =====
+    // ===== 持久化状态（与旧版 dock_state.json 兼容） =====
     public sealed class DockState
     {
         public List<DockApp> Apps { get; set; } = new();
@@ -45,8 +45,7 @@ public class DockWindow : Window
     }
 
     private static DockState _state = LoadState();
-    private static readonly string StatePath =
-        IOPath.Combine(ConfigManager.AppDataDir, "dock_state.json");
+    private static readonly string StatePath = IOPath.Combine(ConfigManager.AppDataDir, "dock_state.json");
 
     private static DockState LoadState()
     {
@@ -56,7 +55,6 @@ public class DockWindow : Window
                 return JsonConvert.DeserializeObject<DockState>(File.ReadAllText(StatePath)) ?? new DockState();
         }
         catch { }
-        // 首次使用：预置几个系统应用
         var s = new DockState();
         s.Apps.Add(new DockApp { Path = Environment.SystemDirectory + "\\notepad.exe", Label = "记事本" });
         s.Apps.Add(new DockApp { Path = Environment.SystemDirectory + "\\calc.exe", Label = "计算器" });
@@ -64,11 +62,14 @@ public class DockWindow : Window
         return s;
     }
 
-    private static void SaveState() { try { Directory.CreateDirectory(IOPath.GetDirectoryName(StatePath)!); File.WriteAllText(StatePath, JsonConvert.SerializeObject(_state, Formatting.Indented)); } catch { } }
+    private static void SaveState()
+    {
+        try { Directory.CreateDirectory(IOPath.GetDirectoryName(StatePath)!); File.WriteAllText(StatePath, JsonConvert.SerializeObject(_state, Formatting.Indented)); } catch { }
+    }
 
     public static bool ShouldRestore => _state.Opened;
 
-    // ===== 图标提取（Windows）：SHGetFileInfo → PNG 缓存 =====
+    // ===== 图标提取（Windows）：尽量取 256px 大图标 → PNG 缓存（失败回退 32px SHGetFileInfo） =====
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct SHFILEINFO
     {
@@ -78,12 +79,38 @@ public class DockWindow : Window
     }
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SHGetFileInfo(string pszPath, uint dwFileAttributes, ref SHFILEINFO psfi, uint cbFileInfo, uint uFlags);
+    [DllImport("shell32.dll", EntryPoint = "#727")]
+    private static extern int SHGetImageList(int iImageList, ref Guid riid, out IntPtr ppv);
+    [DllImport("comctl32.dll")]
+    private static extern IntPtr ImageList_GetIcon(IntPtr himl, int i, uint flags);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr hIcon);
-    private const uint SHGFI_ICON = 0x100, SHGFI_LARGEICON = 0x0;
+    private const uint SHGFI_ICON = 0x100, SHGFI_LARGEICON = 0x0, SHGFI_SYSICONINDEX = 0x4000;
+    private const int SHIL_JUMBO = 0x4; // 256px
+    private static readonly Guid IID_IImageList = new("46EB5926-582E-4017-9FDF-E8998DAA0950");
 
     private static readonly string IconCacheDir = IOPath.Combine(ConfigManager.AppDataDir, "dock_icons");
 
-    private static IImage? LoadAppIcon(string exePath)
+    private static System.Drawing.Bitmap? ExtractJumboIcon(string exePath)
+    {
+        try
+        {
+            var shfi = new SHFILEINFO();
+            SHGetFileInfo(exePath, 0, ref shfi, (uint)Marshal.SizeOf<SHFILEINFO>(), SHGFI_SYSICONINDEX);
+            if (shfi.iIcon == 0) return null;
+            var iid = IID_IImageList;
+            int hr = SHGetImageList(SHIL_JUMBO, ref iid, out var himl);
+            if (hr != 0 || himl == IntPtr.Zero) return null;
+            var hIcon = ImageList_GetIcon(himl, shfi.iIcon, 0);
+            if (hIcon == IntPtr.Zero) return null;
+            using var icon = System.Drawing.Icon.FromHandle(hIcon);
+            var bmp = icon.ToBitmap();
+            DestroyIcon(hIcon);
+            return bmp;
+        }
+        catch { return null; }
+    }
+
+    private static Bitmap? LoadAppIcon(string exePath)
     {
         try
         {
@@ -93,37 +120,67 @@ public class DockWindow : Window
                 (Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(exePath.ToLowerInvariant())) + ".png")[..24]);
             if (File.Exists(cache)) return new Bitmap(cache);
 
+            using (var big = ExtractJumboIcon(exePath))
+            {
+                if (big != null)
+                {
+                    big.Save(cache, System.Drawing.Imaging.ImageFormat.Png);
+                    return new Bitmap(cache);
+                }
+            }
+
             var shfi = new SHFILEINFO();
             var h = SHGetFileInfo(exePath, 0, ref shfi, (uint)Marshal.SizeOf<SHFILEINFO>(), SHGFI_ICON | SHGFI_LARGEICON);
             if (h == IntPtr.Zero || shfi.hIcon == IntPtr.Zero) return null;
             using (var icon = System.Drawing.Icon.FromHandle(shfi.hIcon))
             using (var bmp = icon.ToBitmap())
-            {
                 bmp.Save(cache, System.Drawing.Imaging.ImageFormat.Png);
-            }
             DestroyIcon(shfi.hIcon);
             return new Bitmap(cache);
         }
         catch { return null; }
     }
 
-    // ===== UI =====
-    private readonly Border _card;
-    private readonly StackPanel _strip;
-    private readonly List<IconButton> _buttons = new();
-    private readonly Avalonia.Threading.DispatcherTimer _anim = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    private readonly Avalonia.Threading.DispatcherTimer _runCheck = new() { Interval = TimeSpan.FromSeconds(2) };
-    private double _mouseX = double.NaN;
+    // ===== Win32：激活窗口 =====
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
+    private const int SW_MINIMIZE = 6, SW_RESTORE = 9;
 
-    private sealed class IconButton : Button
+    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    // ===== 布局常量（DockLayoutEngine 移植） =====
+    private const double BaseSize = 46;      // 静息图标格
+    private const double MaxSize = 78;       // 光标下最大
+    private const double MagnifyRange = 120; // raised-cosine 衰减半径
+    private const double Gap = 4;
+    private const double PadX = 14;
+    private const double CanvasH = 92;
+    private const double BottomY = 86;       // 图标底边（画布坐标）
+
+    private sealed class Tile
     {
-        public required DockApp App;
-        public required Ellipse Dot;
-        public double CurScale = 1, CurLift;
-        public required ScaleTransform Scale;
-        public required TranslateTransform Lift;
-        public Avalonia.Media.IImage? Icon;
+        public DockApp? App;        // null = 「+」按钮
+        public required Grid Root;
+        public Border? IconHost;
+        public TextBlock? Glyph;
+        public Ellipse? Dot;
+        public double CurSize = BaseSize;
+        public DateTime BounceAt = DateTime.MinValue;
     }
+
+    private readonly Border _card;
+    private readonly Canvas _canvas = new();
+    private readonly List<Tile> _tiles = new();
+    private readonly Avalonia.Threading.DispatcherTimer _anim = new() { Interval = TimeSpan.FromMilliseconds(15) };
+    private readonly Avalonia.Threading.DispatcherTimer _runCheck = new() { Interval = TimeSpan.FromSeconds(2) };
+    // 光标相对「锚定中心（DIP）」的 X 偏移 —— 不随窗口宽度变化，避免居中重排→光标坐标变化→再重排 的反馈抖动
+    private double _relCursorX = double.NaN;
+    private double? _anchorCenterX;
+    private double AnchorCenter => _anchorCenterX ?? (Position.X / (RenderScaling <= 0 ? 1 : RenderScaling) + Width / 2.0);
 
     public DockWindow()
     {
@@ -134,49 +191,61 @@ public class DockWindow : Window
         Background = Brushes.Transparent;
         Topmost = _state.Topmost;
         Title = "Aqua Dock";
+        CanResize = false;
+        WindowStartupLocation = WindowStartupLocation.Manual;
 
+        _canvas.Width = 300;
+        _canvas.Height = CanvasH;
         _card = new Border
         {
-            CornerRadius = new CornerRadius(18),
-            Padding = new Thickness(10, 6, 10, 8),
-            ClipToBounds = false, // ★ 图标放大可越出卡片上缘（mac 行为）
+            CornerRadius = new CornerRadius(22),
+            Padding = new Thickness(PadX, 0, PadX, 0),
+            ClipToBounds = false,
+            BoxShadow = BoxShadows.Parse("0 12 30 0 #66000000"),
+            Child = _canvas,
         };
-        _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Bottom };
-        _card.Child = _strip;
-        // ★ 修穿模：卡片上方预留 46px 透明区，放大 1.55x 的图标有地方长，不会被窗口边界裁掉
-        Content = new Grid { Margin = new Thickness(0, 46, 0, 0), Children = { _card } };
+        Content = _card;
 
         RebuildIcons();
         ApplyMaterial(SimpleWidgetWindow.Material);
         SimpleWidgetWindow.MaterialChanged += ApplyMaterial;
 
-        // 尺寸随图标数自适应
-        SizeToContent = SizeToContent.WidthAndHeight;
+        Width = 300;
+        Height = CanvasH;
         if (_state.X >= 0 && _state.Y >= 0)
-        {
             Position = new PixelPoint(_state.X, _state.Y);
-            WindowStartupLocation = WindowStartupLocation.Manual;
-        }
         else
-        {
-            WindowStartupLocation = WindowStartupLocation.Manual;
             Position = new PixelPoint(
-                Math.Max(60, (int)((Screens.Primary?.WorkingArea.Width ?? 1400) / 2 - 260)),
-                (Screens.Primary?.WorkingArea.Bottom ?? 900) - 110 - 46); // 46=顶部图标放大预留区
-        }
+                Math.Max(40, (int)((Screens.Primary?.WorkingArea.Width ?? 1400) / 2 - 150)),
+                (Screens.Primary?.WorkingArea.Bottom ?? 900) - (int)CanvasH - 4);
 
-        // 拖动：空白处左键
+        // 右键 → 配置；左键空白 → 拖动
         PointerPressed += (_, e) =>
         {
             var pt = e.GetCurrentPoint(this);
             var isTouch = e.Pointer.Type is PointerType.Touch or PointerType.Pen;
             if (pt.Properties.IsRightButtonPressed) { OpenConfig(); e.Handled = true; }
-            else if (pt.Properties.IsLeftButtonPressed || isTouch) BeginMoveDrag(e); // 触摸屏可拖动
+            else if (pt.Properties.IsLeftButtonPressed || isTouch) BeginMoveDrag(e);
         };
-        PointerMoved += (_, e) => _mouseX = e.GetPosition(_strip).X;
-        PointerExited += (_, _) => _mouseX = double.NaN;
+        PointerReleased += (_, _) =>
+        {
+            try
+            {
+                var sc = RenderScaling <= 0 ? 1 : RenderScaling;
+                _anchorCenterX = Position.X / sc + Width / 2.0;
+            }
+            catch { }
+        };
 
-        _anim.Tick += (_, _) => AnimateMagnify();
+        Opened += (_, _) =>
+        {
+            _state.Opened = true; SaveState();
+            var sc0 = RenderScaling <= 0 ? 1 : RenderScaling;
+            _anchorCenterX = Position.X / sc0 + Width / 2.0;
+            ApplyLayout(force: true);
+        };
+
+        _anim.Tick += (_, _) => OnTick();
         _anim.Start();
         _runCheck.Tick += (_, _) => UpdateRunningDots();
         _runCheck.Start();
@@ -193,7 +262,9 @@ public class DockWindow : Window
             _anim.Stop(); _runCheck.Stop();
             if (Instance == this) Instance = null;
         };
-        Opened += (_, _) => { _state.Opened = true; SaveState(); };
+
+        UpdateRunningDots();
+        ApplyLayout(force: true);
     }
 
     /// <summary>小组件页 / 会话恢复入口：已开则聚焦，未开则创建</summary>
@@ -210,101 +281,202 @@ public class DockWindow : Window
     // ============================================================
     private void RebuildIcons()
     {
-        _strip.Children.Clear();
-        _buttons.Clear();
+        _canvas.Children.Clear();
+        _tiles.Clear();
 
         foreach (var app in _state.Apps)
-        {
-            var icon = LoadAppIcon(app.Path);
-            var dot = new Ellipse
-            {
-                Width = 4, Height = 4,
-                Fill = Brushes.White, Opacity = 0,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            var img = new Image
-            {
-                Width = 40, Height = 40,
-                Source = icon,
-                IsVisible = icon != null,
-            };
-            var glyph = new TextBlock
-            {
-                Text = "\uE7B8", FontSize = 26, IsVisible = icon == null,
-                FontFamily = new FontFamily("Segoe Fluent Icons,Segoe MDL2 Assets"),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            };
-            var cell = new Grid { Width = 44, Height = 44, VerticalAlignment = VerticalAlignment.Bottom };
-            cell.Children.Add(img);
-            cell.Children.Add(glyph);
-            cell.Children.Add(new Border { Child = dot, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Height = 6 });
+            _tiles.Add(BuildTile(app));
 
-            var btn = new IconButton
-            {
-                App = app, Dot = dot, Icon = icon,
-                Content = cell,
-                Scale = new ScaleTransform(1, 1),
-                Lift = new TranslateTransform(0, 0),
-                Padding = new Thickness(2),
-                CornerRadius = new CornerRadius(10),
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                VerticalAlignment = VerticalAlignment.Bottom,
-            };
-            ToolTip.SetTip(btn, app.Label);
-            btn.RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative); // 底部为轴：放大向上长
-            btn.RenderTransform = new TransformGroup { Children = { btn.Scale, btn.Lift } };
-            btn.Click += (_, _) =>
-            {
-                try { Process.Start(new ProcessStartInfo(app.Path) { UseShellExecute = true }); }
-                catch (Exception ex) { MainWindow.PushToast("Dock", $"启动失败：{ex.Message}", 4); }
-            };
-            _strip.Children.Add(btn);
-            _buttons.Add(btn);
-        }
+        // 「+」添加按钮
+        _tiles.Add(BuildTile(null));
 
-        // 「+ 添加」按钮
-        var add = new Button
-        {
-            Content = new TextBlock
-            {
-                Text = "+", FontSize = 22, Opacity = 0.7,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            },
-            Width = 44, Height = 44,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(10),
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            VerticalAlignment = VerticalAlignment.Bottom,
-        };
-        add.Click += (_, _) => OpenConfig();
-        _strip.Children.Add(add);
-        UpdateRunningDots();
+        foreach (var t in _tiles) _canvas.Children.Add(t.Root);
     }
 
-    /// <summary>悬停放大 + 邻居让位：高斯衰减（AquaDesk 式鱼眼），帧间平滑逼近</summary>
-    private void AnimateMagnify()
+    private Tile BuildTile(DockApp? app)
     {
-        const double sigma = 58;      // 影响半径
-        const double maxScale = 0.55; // 最大增幅
-        const double maxLift = 15;
-
-        foreach (var b in _buttons)
+        var grid = new Grid
         {
-            double targetScale = 1, targetLift = 0;
-            if (!double.IsNaN(_mouseX) && b.Bounds.Width > 0)
+            Width = BaseSize, Height = BaseSize,
+            Background = Brushes.Transparent,
+            Cursor = new Cursor(StandardCursorType.Hand),
+            RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
+        };
+
+        Tile tile;
+        if (app == null)
+        {
+            var plus = new TextBlock
             {
-                var center = b.Bounds.X + b.Bounds.Width / 2;
-                var d = (center - _mouseX) / sigma;
-                var g = Math.Exp(-d * d);
-                targetScale = 1 + maxScale * g;
-                targetLift = -maxLift * g;
+                Text = "＋", FontSize = 24, Opacity = 0.55,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            grid.Children.Add(plus);
+            tile = new Tile { Root = grid, Glyph = plus };
+        }
+        else
+        {
+            var icon = LoadAppIcon(app.Path);
+            var host = new Border { Margin = new Thickness(3), Background = Brushes.Transparent };
+            if (icon != null)
+                host.Background = new ImageBrush(icon) { Stretch = Stretch.Uniform };
+            grid.Children.Add(host);
+
+            var fallback = new TextBlock
+            {
+                Text = "\uE7B8", FontSize = 22,
+                FontFamily = new FontFamily("Segoe Fluent Icons,Segoe MDL2 Assets"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsVisible = icon == null,
+            };
+            grid.Children.Add(fallback);
+
+            var dot = new Ellipse
+            {
+                Width = 5, Height = 5,
+                Fill = Brushes.White, Opacity = 0,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 1),
+            };
+            grid.Children.Add(dot);
+
+            ToolTip.SetTip(grid, app.Label);
+            tile = new Tile { Root = grid, IconHost = host, Glyph = fallback, Dot = dot, App = app };
+        }
+
+        grid.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(grid).Properties.IsLeftButtonPressed &&
+                e.Pointer.Type is not (PointerType.Touch or PointerType.Pen)) return;
+            e.Handled = true;
+            OnTileClick(tile);
+        };
+        return tile;
+    }
+
+    private void OnTileClick(Tile t)
+    {
+        if (t.App == null) { OpenConfig(); return; }
+
+        try
+        {
+            var exeName = IOPath.GetFileNameWithoutExtension(t.App.Path);
+            var procs = Process.GetProcessesByName(exeName);
+            var withWindow = procs.FirstOrDefault(p => p.MainWindowHandle != IntPtr.Zero);
+
+            if (withWindow != null)
+            {
+                var h = withWindow.MainWindowHandle;
+                if (GetForegroundWindow() == h) ShowWindow(h, SW_MINIMIZE);        // 前台 → 最小化（mac dock 行为）
+                else
+                {
+                    if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
+                    SetForegroundWindow(h);
+                }
+                return;
             }
-            b.CurScale += (targetScale - b.CurScale) * 0.28; // 非线性逼近
-            b.CurLift += (targetLift - b.CurLift) * 0.28;
-            b.Scale.ScaleX = b.Scale.ScaleY = b.CurScale;
-            b.Lift.Y = b.CurLift;
+
+            Process.Start(new ProcessStartInfo(t.App.Path) { UseShellExecute = true });
+            t.BounceAt = DateTime.Now; // 启动弹跳
+        }
+        catch (Exception ex)
+        {
+            MainWindow.PushToast("Dock", $"无法打开：{ex.Message}", 4);
+        }
+    }
+
+    // ============================================================
+    // 布局（抄 OpenDock 的 raised-cosine）+ 逐帧平滑
+    // ============================================================
+    private void OnTick()
+    {
+        try
+        {
+            // 光标屏幕坐标 → 相对锚定中心的 DIP 偏移（窗口宽度变化时不变 → 不会振荡）
+            if (GetCursorPos(out var cp))
+            {
+                var scale = RenderScaling <= 0 ? 1 : RenderScaling;
+                double rel = cp.X / scale - AnchorCenter;
+                _relCursorX = Math.Abs(rel) > 340 ? double.NaN : rel;
+            }
+            ApplyLayout(force: false);
+        }
+        catch { }
+    }
+
+    private void ApplyLayout(bool force)
+    {
+        int n = _tiles.Count;
+        if (n == 0) return;
+
+        // 1) 目标尺寸：OpenDock DockLayoutEngine.ComputeLayout 的 raised-cosine falloff
+        var targets = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            double size = BaseSize;
+            if (!double.IsNaN(_relCursorX))
+            {
+                // 与 OpenDock DockLayoutEngine 一致：按“静息中心”算距离；这里中心以 Dock 中轴为 0
+                double centerOffset = (i - (n - 1) / 2.0) * (BaseSize + Gap);
+                double d = Math.Abs(_relCursorX - centerOffset);
+                if (d < MagnifyRange)
+                {
+                    double falloff = 0.5 * (1 + Math.Cos(Math.PI * d / MagnifyRange));
+                    size = BaseSize + (MaxSize - BaseSize) * falloff;
+                }
+            }
+            targets[i] = size;
+        }
+
+        // 2) 平滑
+        bool changed = force;
+        double total = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var t = _tiles[i];
+            if (force) t.CurSize = targets[i];
+            else
+            {
+                var next = t.CurSize + (targets[i] - t.CurSize) * 0.30;
+                if (Math.Abs(targets[i] - next) < 0.05) next = targets[i];
+                if (Math.Abs(next - t.CurSize) > 0.01) changed = true;
+                t.CurSize = next;
+            }
+            total += t.CurSize + Gap;
+        }
+        total -= Gap;
+
+        if (!changed) return;
+
+        // 3) 窗口宽度跟随（居中锚定）
+        double newW = total + PadX * 2;
+        if (Math.Abs(Width - newW) > 0.4)
+        {
+            var scale = RenderScaling <= 0 ? 1 : RenderScaling;
+            double cx = AnchorCenter;
+            Width = newW;
+            Position = new PixelPoint((int)Math.Round((cx - newW / 2.0) * scale), Position.Y);
+        }
+        _canvas.Width = total;
+
+        // 4) 摆放：底边对齐，弹跳
+        double x = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var t = _tiles[i];
+            double s = t.CurSize;
+            double bounce = 0;
+            var age = (DateTime.Now - t.BounceAt).TotalMilliseconds;
+            if (age >= 0 && age < 420) bounce = -Math.Sin(age / 420.0 * Math.PI) * 16;
+
+            Canvas.SetLeft(t.Root, x);
+            Canvas.SetTop(t.Root, BottomY - s + bounce);
+            t.Root.Width = s;
+            t.Root.Height = s;
+            x += s + Gap;
         }
     }
 
@@ -312,29 +484,26 @@ public class DockWindow : Window
     {
         try
         {
-            var running = new HashSet<string>(
-                Process.GetProcesses().Select(SafeName),
-                StringComparer.OrdinalIgnoreCase);
-            foreach (var b in _buttons)
+            var running = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in Process.GetProcesses())
             {
-                var n = IOPath.GetFileNameWithoutExtension(b.App.Path);
-                b.Dot.Opacity = running.Contains(n) ? 0.85 : 0;
+                try { running.Add(p.ProcessName); } catch { }
+            }
+            foreach (var t in _tiles)
+            {
+                if (t.Dot == null || t.App == null) continue;
+                var n = IOPath.GetFileNameWithoutExtension(t.App.Path);
+                t.Dot.Opacity = running.Contains(n) ? 0.9 : 0;
             }
         }
         catch { }
     }
 
-    private static string SafeName(Process p)
-    {
-        try { return IOPath.GetFileNameWithoutExtension(p.ProcessName); } catch { return ""; }
-    }
-
     // ============================================================
-    // 材质（液态玻璃分层）
+    // 材质
     // ============================================================
     private void ApplyMaterial(SimpleWidgetWindow.MatInfo m)
     {
-        // ★ 与 SimpleWidgetWindow 一致：自绘渐变玻璃卡片（不依赖 DWM / SCA / SKSL）
         try
         {
             Background = Brushes.Transparent;
@@ -363,11 +532,7 @@ public class DockWindow : Window
         _card.Background = brush;
         _card.BorderBrush = Brush.Parse(m.Gloss ? "#40FFFFFF" : "#2EFFFFFF");
         _card.BorderThickness = new Thickness(1);
-        _card.Child = _strip;
     }
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
     // ============================================================
     // 配置窗：添加/删除应用、置顶
@@ -378,11 +543,15 @@ public class DockWindow : Window
         var w = new Window
         {
             Title = "Aqua Dock · 配置",
-            Width = 380, Height = 430,
+            Width = 420, Height = 460,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
 
-        panel.Children.Add(new TextBlock { Text = "应用列表（点击图标启动 · 右键 Dock 空白处打开本窗）", FontSize = 12, Opacity = 0.6 });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "应用列表（点图标：运行中→前台/最小化，未运行→启动；右键 Dock 空白处打开本窗）",
+            FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap,
+        });
 
         var list = new StackPanel { Spacing = 4 };
         void RefreshList()
@@ -397,6 +566,7 @@ public class DockWindow : Window
                 {
                     Text = $"{app.Label}  ·  {IOPath.GetFileName(app.Path)}",
                     VerticalAlignment = VerticalAlignment.Center, FontSize = 13,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
                 };
                 Grid.SetColumn(name, 0);
                 row.Children.Add(name);
@@ -414,7 +584,7 @@ public class DockWindow : Window
                 list.Children.Add(new TextBlock { Text = "（空）", Opacity = 0.5, FontSize = 12 });
         }
         RefreshList();
-        panel.Children.Add(new ScrollViewer { Content = list, MaxHeight = 220 });
+        panel.Children.Add(new ScrollViewer { Content = list, MaxHeight = 230 });
 
         var addBtn = new Button { Content = "＋ 添加程序（选择 .exe）", HorizontalAlignment = HorizontalAlignment.Stretch };
         addBtn.Click += async (_, _) =>
@@ -429,7 +599,7 @@ public class DockWindow : Window
                 });
                 foreach (var f in files)
                 {
-                    var path = f.TryGetLocalPath();                    if (string.IsNullOrEmpty(path)) continue;
+                    var path = f.TryGetLocalPath(); if (string.IsNullOrEmpty(path)) continue;
                     _state.Apps.Add(new DockApp { Path = path, Label = IOPath.GetFileNameWithoutExtension(path) });
                 }
                 SaveState(); RebuildIcons(); RefreshList();
@@ -452,7 +622,7 @@ public class DockWindow : Window
 
         var hint = new TextBlock
         {
-            Text = $"材质跟随小组件设置（当前：{SimpleWidgetWindow.Material.Name}，可在「小组件」页切换液态玻璃）\n悬停图标放大 · 下方亮点=正在运行 · 左键空白拖动",
+            Text = $"参照 OpenDock 的 raised-cosine 悬停放大（最大 78px / 范围 120px）\n材质跟随小组件设置（当前：{SimpleWidgetWindow.Material.Name}）\n左键空白拖动 · 右键配置",
             FontSize = 11, Opacity = 0.55, TextWrapping = TextWrapping.Wrap,
         };
         panel.Children.Add(hint);

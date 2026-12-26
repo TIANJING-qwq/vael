@@ -124,7 +124,7 @@ public partial class MainWindow : Window
                 LogService.Log($"小组件会话已恢复（{SimpleWidgetWindow.OpenCount} 个）", "小组件");
             }
             catch (Exception ex) { LogService.Log($"小组件恢复失败: {ex.Message}", "小组件"); }
-            try { if (DockWindow.ShouldRestore) DockWindow.ShowOrCreate(); } catch { } // Aqua Dock 会话恢复
+            try { if (DockWindow.ShouldRestore) DockWindow.ShowOrCreate(); } catch (Exception ex) { LogService.Log($"Dock 恢复失败: {ex.Message}\n{ex.StackTrace}", "小组件"); } // Aqua Dock 会话恢复
         };
         widgetRestoreTimer.Start();
         // 退出时兜底保存小组件会话
