@@ -45,7 +45,14 @@ public sealed class UpdateService
     public event Action<bool>? AutoCheckCompleted;
 
     public string CurrentVersion => _updater.CurrentVersion.ToString();
-    public string? LatestVersion  => _updater.LatestRelease?.TagName?.TrimStart('v');
+    public string? LatestVersion  => _updater.LatestRelease?.TagName?.TrimStart('v') ?? _webLatestTag?.TrimStart('v');
+
+    // ★ GitHub API 未登录时 60 次/小时（共享出口 IP 很容易 403 rate limit）→
+    //   用 github.com/releases/latest 的 302 跳转拿 tag，再按 CI 的固定命名拼安装包地址。
+    //   这条网页通道不受 API 限流影响。
+    private string? _webLatestTag;          // 形如 "v0.7.1"
+    private string? _webChangelog;          // 网页通道（Atom）拿到的本版更新说明
+    public bool UsedWebFallback { get; private set; }
 
     /// <summary>最近一次操作失败的原因（空 = 无错误）。</summary>
     public string? LastError { get; private set; }
@@ -149,9 +156,106 @@ public sealed class UpdateService
         }
         catch (Exception ex)
         {
-            LogService.Log($"检查更新失败: {ex.Message}", "更新");
+            LogService.Log($"检查更新失败（GitHub API）: {ex.Message}", "更新");
+            return await CheckForUpdatesViaWebAsync(force);
+        }
+    }
+
+    /// <summary>用 GitHub 网页通道（releases/latest 的 302）拿最新 tag，绕开 API 限流</summary>
+    public async Task<string?> GetLatestTagViaWebAsync()
+    {
+        try
+        {
+            using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+            using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Vael-Updater");
+            using var resp = await http.GetAsync($"https://github.com/{GithubOwner}/{GithubRepo}/releases/latest");
+            if ((int)resp.StatusCode is 301 or 302 or 303 or 307 or 308)
+            {
+                var loc = resp.Headers.Location?.ToString() ?? "";
+                var i = loc.LastIndexOf("/tag/", StringComparison.OrdinalIgnoreCase);
+                if (i >= 0)
+                {
+                    var tag = Uri.UnescapeDataString(loc[(i + 5)..]).Trim('/');
+                    if (tag.Length > 0) return tag;
+                }
+            }
+            LogService.Log($"网页通道未拿到最新 tag（HTTP {(int)resp.StatusCode}）", "更新");
+        }
+        catch (Exception ex) { LogService.Log($"网页通道获取最新版本失败: {ex.Message}", "更新"); }
+        return null;
+    }
+
+    /// <summary>API 限流时的兜底检查：网页通道 tag → 与当前版本比较</summary>
+    private async Task<bool> CheckForUpdatesViaWebAsync(bool force)
+    {
+        try
+        {
+            var tag = await GetLatestTagViaWebAsync();
+            if (string.IsNullOrEmpty(tag)) { LogService.Log("兜底通道也失败：无法获取最新版本", "更新"); return false; }
+
+            var ver = tag.TrimStart('v', 'V');
+            _webLatestTag = tag;
+            UsedWebFallback = true;
+
+            // 顺手用 Atom feed 拿本版更新说明（也给更新弹窗用）
+            try
+            {
+                var list = await GetOnlineChangelogViaAtomAsync(5);
+                var m = list.FirstOrDefault(r => r.Tag == ver || "v" + r.Tag == tag);
+                if (!string.IsNullOrEmpty(m.Body)) _webChangelog = m.Body;
+            }
+            catch { }
+
+            if (!Version.TryParse(ver, out var latest) || !Version.TryParse(CurrentVersion, out var cur))
+            {
+                LogService.Log($"兜底通道：版本号无法比较（远端 {tag} / 本地 {CurrentVersion}）", "更新");
+                return false;
+            }
+
+            var hasUpdate = latest > cur || force;
+            LogService.Log($"兜底通道（GitHub 网页跳转）检测到最新 {tag} → " + (hasUpdate ? "有更新" : "已是最新"), "更新");
+            return hasUpdate;
+        }
+        catch (Exception ex)
+        {
+            LogService.Log($"兜底检查更新失败: {ex.Message}", "更新");
             return false;
         }
+    }
+
+    /// <summary>Releases Atom feed → (tag, 纯文本说明)，API 限流时用于版本日志/更新说明</summary>
+    private async Task<System.Collections.Generic.List<(string Tag, string Body)>> GetOnlineChangelogViaAtomAsync(int count)
+    {
+        var result = new System.Collections.Generic.List<(string, string)>();
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Vael-Updater");
+            var xml = await http.GetStringAsync($"https://github.com/{GithubOwner}/{GithubRepo}/releases.atom");
+            var doc = System.Xml.Linq.XDocument.Parse(xml);
+            System.Xml.Linq.XNamespace ns = "http://www.w3.org/2005/Atom";
+            foreach (var e in doc.Root!.Elements(ns + "entry").Take(count))
+            {
+                var tag = e.Element(ns + "title")?.Value?.Trim() ?? "?";
+                if (tag.StartsWith("v", StringComparison.OrdinalIgnoreCase)) tag = tag[1..];
+                var html = e.Element(ns + "content")?.Value ?? "";
+                result.Add((tag, ToPlainChangelog(HtmlToText(html))));
+            }
+        }
+        catch (Exception ex) { LogService.Log($"网页通道版本日志获取失败: {ex.Message}", "更新"); }
+        return result;
+    }
+
+    /// <summary>极简 HTML → 纯文本（Atom entry 的 content 是 HTML）</summary>
+    private static string HtmlToText(string html)
+    {
+        if (string.IsNullOrEmpty(html)) return "";
+        var s = html.Replace("\r\n", "\n");
+        s = System.Text.RegularExpressions.Regex.Replace(s, "<br\\s*/?>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        s = System.Text.RegularExpressions.Regex.Replace(s, "</(p|li|div|h[1-6]|ul|ol|pre)>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        s = System.Text.RegularExpressions.Regex.Replace(s, "<[^>]+>", "");
+        return System.Net.WebUtility.HtmlDecode(s);
     }
 
     /// <summary>
@@ -202,6 +306,13 @@ public sealed class UpdateService
             }
         }
         catch (Exception ex) { LogService.Log($"在线版本日志获取失败: {ex.Message}", "更新"); }
+
+        // ★ API 限流兜底：Releases Atom feed（无需 API 额度）
+        if (result.Count == 0)
+        {
+            result = await GetOnlineChangelogViaAtomAsync(count);
+            if (result.Count > 0) LogService.Log($"在线版本日志改用网页通道（Atom）获取: {result.Count} 条", "更新");
+        }
         return result;
     }
 
@@ -250,6 +361,17 @@ public sealed class UpdateService
             }
         }
         catch (Exception ex) { LogService.Log($"检测线路：获取测试资源失败: {ex.Message}", "更新"); }
+
+        // API 限流兜底：网页通道拿 tag → 拼最新安装包地址（CI 命名固定 Vael_Setup_<tag>.exe）
+        if (assetUrl == null)
+        {
+            var tag = _webLatestTag ?? await GetLatestTagViaWebAsync();
+            if (!string.IsNullOrEmpty(tag))
+            {
+                _webLatestTag = tag;
+                assetUrl = $"https://github.com/{GithubOwner}/{GithubRepo}/releases/download/{tag}/Vael_Setup_{tag}.exe";
+            }
+        }
 
         // 测试地址：优先最新安装包（找不到则退回 releases 页面）
         var baseUrl = assetUrl ?? $"https://github.com/{GithubOwner}/{GithubRepo}/releases/latest";
@@ -397,34 +519,56 @@ public sealed class UpdateService
         try
         {
             LogService.Log("强制测试更新：直接获取最新 Release", "更新");
-            string json;
-            using (var http = new HttpClient())
+
+            string? tagName = null, dl = null, assetName = null;
+            try
             {
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("Vael-Updater");
-                http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-                http.Timeout = TimeSpan.FromSeconds(30);
-                json = await http.GetStringAsync(
-                    $"https://api.github.com/repos/{GithubOwner}/{GithubRepo}/releases/latest");
+                string json;
+                using (var http = new HttpClient())
+                {
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("Vael-Updater");
+                    http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+                    http.Timeout = TimeSpan.FromSeconds(30);
+                    json = await http.GetStringAsync(
+                        $"https://api.github.com/repos/{GithubOwner}/{GithubRepo}/releases/latest");
+                }
+
+                var rel = Newtonsoft.Json.Linq.JObject.Parse(json);
+                tagName = (string?)rel["tag_name"] ?? "?";
+                var assets = (Newtonsoft.Json.Linq.JArray?)rel["assets"];
+                foreach (var a in assets ?? new Newtonsoft.Json.Linq.JArray())
+                {
+                    var an = (string?)a["name"] ?? "";
+                    if (an.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                        an.Contains("Setup", StringComparison.OrdinalIgnoreCase))
+                    {
+                        dl = (string?)a["browser_download_url"];
+                        assetName = an;
+                        break;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                LogService.Log($"强制测试更新：API 失败（{ex.Message}），改走网页通道", "更新");
             }
 
-            var rel = Newtonsoft.Json.Linq.JObject.Parse(json);
-            var tagName = (string?)rel["tag_name"] ?? "?";
-            var assets = (Newtonsoft.Json.Linq.JArray?)rel["assets"];
-            string? dl = null, assetName = null;
-            foreach (var a in assets ?? new Newtonsoft.Json.Linq.JArray())
+            // 鈽?API 限流兜底：网页通道 tag 鈫?按固定命名拼安装包地址
+            if (dl == null)
             {
-                var an = (string?)a["name"] ?? "";
-                if (an.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                    an.Contains("Setup", StringComparison.OrdinalIgnoreCase))
+                var tag = _webLatestTag ?? await GetLatestTagViaWebAsync();
+                if (!string.IsNullOrEmpty(tag))
                 {
-                    dl = (string?)a["browser_download_url"];
-                    assetName = an;
-                    break;
+                    _webLatestTag = tag;
+                    tagName = tag;
+                    assetName = $"Vael_Setup_{tag}.exe";
+                    dl = $"https://github.com/{GithubOwner}/{GithubRepo}/releases/download/{tag}/{assetName}";
+                    LogService.Log($"强制测试更新：网页通道 {assetName}（{tag}）", "更新");
                 }
             }
             if (dl == null)
             {
-                LastError = $"最新 Release（{tagName}）没有 Windows 安装包（Vael_Setup）";
+                LastError = $"无法获取最新 Release 的 Windows 安装包（{tagName ?? "无"}）";
                 LogService.Log(LastError, "更新");
                 return false;
             }
@@ -482,9 +626,27 @@ public sealed class UpdateService
             LogService.Log("开始下载更新...", "更新");
 
             var release = _updater.LatestRelease;
-            if (release?.Assets == null || release.Assets.Count == 0)
+            var assets = release?.Assets;
+
+            // ★ API 限流兜底：拿不到 Release 资产时，用网页通道的最新 tag 拼安装包地址
+            string? webSetupName = null, webSetupUrl = null;
+            if (OperatingSystem.IsWindows() &&
+                (assets == null || !assets.Any(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                                                    a.Name.Contains("Setup", StringComparison.OrdinalIgnoreCase))))
             {
-                LastError = "Release 里没有资产";
+                var tag = _webLatestTag ?? await GetLatestTagViaWebAsync();
+                if (!string.IsNullOrEmpty(tag))
+                {
+                    _webLatestTag = tag;
+                    webSetupName = $"Vael_Setup_{tag}.exe";
+                    webSetupUrl = $"https://github.com/{GithubOwner}/{GithubRepo}/releases/download/{tag}/{webSetupName}";
+                    LogService.Log($"API 无 Release 资产，改用网页通道拼装安装包地址: {webSetupUrl}", "更新");
+                }
+            }
+
+            if ((assets == null || assets.Count == 0) && webSetupUrl == null)
+            {
+                LastError = "Release 里没有资产（GitHub API 可能限流，网页通道也失败）";
                 LogService.Log(LastError, "更新");
                 DownloadCompleted?.Invoke(false);
                 return false;
@@ -495,19 +657,21 @@ public sealed class UpdateService
             //   改由 Inno 安装器正常替换文件。
             if (OperatingSystem.IsWindows())
             {
-                var setup = release.Assets.FirstOrDefault(a =>
+                var setup = assets?.FirstOrDefault(a =>
                     a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
                     a.Name.Contains("Setup", StringComparison.OrdinalIgnoreCase));
-                if (setup != null)
+                var setupUrl = setup?.BrowserDownloadUrl ?? webSetupUrl;
+                var setupName = setup?.Name ?? webSetupName;
+                if (setupUrl != null)
                 {
-                    LogService.Log($"已选择安装包资产: {setup.Name}", "更新");
-                    var setupPath = Path.Combine(ConfigManager.AppDataDir, "updates", setup.Name);
+                    LogService.Log($"已选择安装包资产: {setupName}", "更新");
+                    var setupPath = Path.Combine(ConfigManager.AppDataDir, "updates", setupName ?? "Vael_Setup.exe");
                     try { Directory.CreateDirectory(Path.GetDirectoryName(setupPath)!); } catch { }
                     try { File.Delete(setupPath); } catch { }
 
                     var linePrefix = await ResolveProxyPrefixAsync();
                     await DownloadFileAsync(
-                        linePrefix + setup.BrowserDownloadUrl,
+                        linePrefix + setupUrl,
                         setupPath, token);
 
                     // ★ 完整性校验：远端返回 HTML/0 字节时绝不能当安装包执行
@@ -629,8 +793,15 @@ public sealed class UpdateService
 
     public string GetChangelog()
     {
-        try { return _updater.GetChangelog() ?? "暂无更新说明"; }
-        catch { return "暂无更新说明"; }
+        try
+        {
+            var c = _updater.GetChangelog();
+            if (!string.IsNullOrWhiteSpace(c)) return c;
+        }
+        catch { }
+        // API 限流兜底：用网页通道（Atom）拿到的本版更新说明
+        if (!string.IsNullOrWhiteSpace(_webChangelog)) return _webChangelog;
+        return "暂无更新说明";
     }
 
     public void StartAutoCheck(TimeSpan? interval = null)

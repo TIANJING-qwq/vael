@@ -128,6 +128,12 @@ public partial class UpdateView : UserControl
     /// <summary>离线回退：内置版本日志（在线获取失败时显示）</summary>
     private static List<(string Tag, string Body)> FallbackChangelog { get; } = new()
     {
+        ("0.7.1", """
+            • 修复：GitHub API 未登录限流（60 次/小时，共享出口 IP 容易 403）时「检查更新」直接失败、无法更新
+            • 新增网页通道兜底：走 github.com/…/releases/latest 的 302 拿最新版本号，按固定命名拼安装包地址，不再依赖 API 额度
+            • 在线版本日志 / 更新说明在 API 限流时自动改用 Releases Atom feed 获取
+            • 线路检测、强制测试更新、下载 同样走兜底
+            """),
         ("0.7.0", """
             • 小组件重写：管理页改为分类画廊（时间 / 系统 / 趣味 / 工具）+ 材质胶囊 + 已开启状态点；去掉随机封面图
             • 浮动小组件：圆角 18 新卡片、悬停才显示关闭按钮、右键菜单（设置… / 置顶 / 关闭）；时钟读数放大
