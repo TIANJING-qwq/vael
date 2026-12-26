@@ -128,6 +128,12 @@ public partial class UpdateView : UserControl
     /// <summary>离线回退：内置版本日志（在线获取失败时显示）</summary>
     private static List<(string Tag, string Body)> FallbackChangelog { get; } = new()
     {
+        ("0.8.1", """
+            • 全新开屏动画（参考 ClassIsland）：图标 + Vael 名称 + 旋转加载圈 + 当前步骤状态（正在…（n））+ 底部版本信息 + 贴底细进度条
+            • 去掉旧版光带 / 环形描边 / 模块 chips / 逐字入场等花哨动画
+            • 修复启动时序：主窗口不再在开屏还在播放时提前出现，开屏淡出关闭后才显示主窗口
+            • 启动流程分步进行（先让启动页画出首帧，再构建主窗口）
+            """),
         ("0.8.0", """
             • 全局多语：设置 → 常规 → 界面语言（简体中文 / English），切换立即生效（界面 967 条文案按词典整树翻译）
             • 「涩图合集」更名为「梗图合集」（小组件「随机梗图」及文案同步）
