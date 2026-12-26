@@ -76,7 +76,13 @@ public partial class MainWindow : Window
                 AnimateContentIn();
                 UpdateBackButtonState();
                 if (page is Views.SettingsView sv) sv.OnEnter();
+                // ★ 全局多语：页面换好后按当前语言翻译视觉树（含延迟绑定出来的文本）
+                LocalizationService.ApplyTo(page as Visual);
+                Dispatcher.UIThread.Post(() => LocalizationService.ApplyTo(page as Visual), DispatcherPriority.Loaded);
+                Dispatcher.UIThread.Post(() => LocalizationService.ApplyTo(this), DispatcherPriority.Background);
             });
+
+        LocalizationService.LanguageChanged += OnLanguageChanged;
 
         _scheduler = new PlaybackScheduler(OnScheduleStart, OnScheduleStop);
         ApplyScheduleConfig();
@@ -285,6 +291,29 @@ public partial class MainWindow : Window
             NavView.IsBackButtonVisible = !isRoot;
         }
         catch { }
+    }
+
+    // ============================================================
+    // ★ 全局多语：语言切换后重建当前页并刷新全窗文本
+    // ============================================================
+    private void OnLanguageChanged()
+    {
+        Dispatcher.UIThread.Post(RelocalizeAll, DispatcherPriority.Background);
+    }
+
+    private void RelocalizeAll()
+    {
+        try
+        {
+            // 动态生成内容的页面（小组件画廊 / 常见问题 / 设置 ...）重建一次，让新语言生效
+            if (ContentFrame.Content is Control cur && cur.GetType().Namespace == "SBtools.Views")
+            {
+                try { ContentFrame.Navigate(cur.GetType()); } catch { }
+            }
+            LocalizationService.ApplyTo(this);
+            Dispatcher.UIThread.Post(() => LocalizationService.ApplyTo(this), DispatcherPriority.Loaded);
+        }
+        catch (Exception ex) { LogService.Log($"切换语言刷新失败: {ex.Message}", "多语"); }
     }
 
     // ============================================================
@@ -785,7 +814,7 @@ public partial class MainWindow : Window
     /// <summary>供其它页面调用的「播放 CCTV」入口（恢复上次频道）</summary>
     public static void PlayCctv() => _instance?.TestPlayLastChannel();
 
-    /// <summary>功能页卡片入口：进入涩图合集（侧边栏无该项 → 清空选中态）</summary>
+    /// <summary>功能页卡片入口：进入梗图合集（侧边栏无该项 → 清空选中态）</summary>
     public static void ShowGallery()
     {
         if (_instance == null) return;

@@ -32,6 +32,8 @@
             <TextBlock Text="系统优化" FontSize="28" FontWeight="Bold" />
             <TextBlock Text="选择性优化 Windows 系统，每项都可随时还原（部分不可逆项已标注）"
                        FontSize="14" Opacity="0.6" />
+            <TextBlock Text="⚠ 多数功能目前还没有验证完毕，请先创建系统还原点并谨慎操作。"
+                       FontSize="12" Foreground="#E8B04A" TextWrapping="Wrap" />
         </StackPanel>
 
         <!-- 顶部工具栏 -->

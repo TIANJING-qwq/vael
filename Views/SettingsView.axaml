@@ -37,6 +37,22 @@
                 <TabItem Header="常规">
                     <StackPanel Spacing="8" Margin="0,10,0,0">
 
+                        <!-- ★ 界面语言（全局多语） -->
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="界面语言" />
+                                    <TextBlock Classes="setDesc" Text="全局多语：简体中文 / English（切换后立即生效，部分动态文本需重开页面）" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" x:Name="LanguageComboBox" Width="150"
+                                          VerticalAlignment="Center" Margin="12,0,0,0"
+                                          SelectionChanged="LanguageComboBox_SelectionChanged">
+                                    <ComboBoxItem Content="简体中文" />
+                                    <ComboBoxItem Content="English" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+
                         <Border Classes="setRow">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">

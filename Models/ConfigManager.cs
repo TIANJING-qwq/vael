@@ -351,6 +351,19 @@ public class ConfigManager
         set { if (_data.BrowserBlockEnabled == value) return; _data.BrowserBlockEnabled = value; Save(); }
     }
 
+    /// <summary>界面语言：zh-CN（默认）/ en-US</summary>
+    public string UiLanguage
+    {
+        get => string.IsNullOrEmpty(_data.UiLanguage) ? "zh-CN" : _data.UiLanguage;
+        set
+        {
+            value = string.IsNullOrEmpty(value) ? "zh-CN" : value;
+            if (_data.UiLanguage == value) return;
+            _data.UiLanguage = value;
+            Save();
+        }
+    }
+
     // ---------------- IPC 自动动作 ----------------
     public bool AutoActionOnNotify
     {
@@ -538,6 +551,7 @@ public class ConfigManager
         public bool UpdateProxyAuto { get; set; } = true;
         public string AutoActionAudio { get; set; } = "";
         public bool BrowserBlockEnabled { get; set; } = false;
+        public string UiLanguage { get; set; } = "zh-CN";
 
         public bool AutoActionOnNotify { get; set; } = true;
         public string AutoActionUrl { get; set; } = "https://www.bilibili.com/video/BV1sL6HYCEFJ/";

@@ -30,6 +30,11 @@ public partial class SettingsView : UserControl
         InitializeComponent();
         _isInitializing = true;
 
+        // ★ 界面语言（全局多语）
+        var langCombo = this.FindControl<ComboBox>("LanguageComboBox");
+        if (langCombo != null)
+            langCombo.SelectedIndex = LocalizationService.IsEnglish ? 1 : 0;
+
         // WiFi 认证
         var usernameBox = this.FindControl<TextBox>("UsernameBox");
         var passwordBox = this.FindControl<TextBox>("PasswordBox");
@@ -665,6 +670,21 @@ public partial class SettingsView : UserControl
     // ============================================================
     // ★ 更新：自动检测最佳线路
     // ============================================================
+    // ============================================================
+    // ★ 全局多语：界面语言
+    // ============================================================
+    private void LanguageComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing) return;
+        var combo = this.FindControl<ComboBox>("LanguageComboBox");
+        if (combo == null) return;
+        var code = combo.SelectedIndex == 1 ? LocalizationService.English : LocalizationService.Chinese;
+        if (code == LocalizationService.Current) return;
+        LocalizationService.SetLanguage(code);
+        MainWindow.PushToast("语言 / Language",
+            code == LocalizationService.English ? "Language switched to English" : "已切换为简体中文", 3);
+    }
+
     private void UpdateProxyAutoSwitch_Changed(object? sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;

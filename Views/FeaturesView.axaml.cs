@@ -46,7 +46,7 @@ public partial class FeaturesView : UserControl
     }
 
     // ============================================================
-    // 涩图合集（功能页卡片入口 + 主页随机一图）
+    // 梗图合集（功能页卡片入口 + 主页随机一图）
     // ============================================================
     private void GalleryTile_Click(object? sender, RoutedEventArgs e) => MainWindow.ShowGallery();
 

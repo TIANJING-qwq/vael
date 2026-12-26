@@ -33,7 +33,7 @@
         <Border Grid.Row="0" Padding="20,14" Background="Transparent">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12">
-                    <TextBlock Text="涩图合集"
+                    <TextBlock Text="梗图合集"
                                FontSize="18"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center"/>

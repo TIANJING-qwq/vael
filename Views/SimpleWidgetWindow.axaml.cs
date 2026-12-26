@@ -35,17 +35,18 @@ public partial class SimpleWidgetWindow : Window
     // ===== 材质系统：与主界面同源——DWM 系统背景（云母/亚克力），下拉选择 =====
     public sealed record MatInfo(string Name, string CardHex, int Backdrop, bool Gloss = false)
     {
-        public bool Dark => Convert.ToInt32(CardHex.Substring(1, 2), 16) +
-                            Convert.ToInt32(CardHex.Substring(3, 2), 16) +
-                            Convert.ToInt32(CardHex.Substring(5, 2), 16) < 330;
+        public bool Dark => Convert.ToInt32(CardHex.Substring(3, 2), 16) +
+                            Convert.ToInt32(CardHex.Substring(5, 2), 16) +
+                            Convert.ToInt32(CardHex.Substring(7, 2), 16) < 330;
         public Avalonia.Media.IBrush ForeBrush => Dark ? Brushes.White : Brushes.Black;
     }
 
     // DWMWA_SYSTEMBACKDROP_TYPE: 1=云母；亚克力用 ACCENT 合成模糊（对无边框窗最可靠）
     public static readonly MatInfo[] Materials =
     {
-        new("云母", "#40282828", 1),
-        new("亚克力", "#48282828", 2),
+        // 云母 / 亚克力：用 Avalonia 内置 TransparencyLevelHint（与主窗口同源），卡片底色加深保证可读
+        new("云母", "#C4202020", 1),
+        new("亚克力", "#B8202020", 2),
         new("液态玻璃", "#28282828", 2, Gloss: true), // 真折射：采样壁纸 + SKSL 边缘弯折
     };
 
@@ -144,7 +145,7 @@ public partial class SimpleWidgetWindow : Window
         var titleTb = new TextBlock { Text = cfg.Title, FontSize = 11, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(titleTb, 0);
         head.Children.Add(titleTb);
-        // 涩图：上一张小按钮
+        // 梗图：上一张小按钮
         if (kind == Kind.Gallery)
         {
             var prev = new Button { Content = "‹", FontSize = 13, Padding = new Avalonia.Thickness(7, 1), Opacity = 0.7, CornerRadius = new Avalonia.CornerRadius(5) };
@@ -236,7 +237,7 @@ public partial class SimpleWidgetWindow : Window
         }
         catch { }
 
-        // 窗体：左键/触摸空白=拖动 / 中键=涩图上一张 / 右键=弹出菜单
+        // 窗体：左键/触摸空白=拖动 / 中键=梗图上一张 / 右键=弹出菜单
         PointerPressed += (_, e) =>
         {
             var pt = e.GetCurrentPoint(this);
@@ -316,17 +317,37 @@ public partial class SimpleWidgetWindow : Window
 
     private void ApplyMaterial()
     {
-        TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
-        Background = Brushes.Transparent;
-        // 亚克力：ACCENT 合成模糊（真模糊）；云母：DWM 系统背景（无边框窗尽力生效）+ 半透明底
-        EnableBlurBehind(this, _mat.Backdrop == 2 ? "#99202020" : null);
+        // 与主窗口同一套材质管线：Avalonia 内置 TransparencyLevelHint（Mica / AcrylicBlur）。
+        // 旧版用 SetWindowCompositionAttribute 自绘亚克力，在这台 Win11 上渲染成灰白块、文字看不清 → 已弃用。
+        try
+        {
+            Background = Brushes.Transparent;
+            TransparencyBackgroundFallback = new SolidColorBrush(Avalonia.Media.Color.Parse("#FF1E2128"));
+            if (_mat.Gloss)
+            {
+                // 液态玻璃：SKSL 着色器画主体，底下仍需要一层暗色 accent 兜底（原来就靠它）
+                TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
+                EnableBlurBehind(this, "#99202020");
+            }
+            else
+            {
+                EnableBlurBehind(this, null); // 清掉液态玻璃残留的 accent
+                if (_mat.Backdrop == 1)
+                    TransparencyLevelHint = new[] { WindowTransparencyLevel.Mica, WindowTransparencyLevel.Transparent };
+                else
+                    TransparencyLevelHint = new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent };
+            }
+        }
+        catch { }
+
         try
         {
             var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             if (hwnd != IntPtr.Zero)
             {
-                var bd = 1; // 云母尝试系统背景（仅云母模式）
-                if (_mat.Backdrop == 1) _ = DwmSetWindowAttribute(hwnd, 38, ref bd, 4);
+                // 材质切换时清掉旧的系统背景属性（避免云母/亚克力互相残留）
+                int sysBd = 0; // DWMSBT_NONE
+                _ = DwmSetWindowAttribute(hwnd, 38, ref sysBd, 4);
                 int pref = 2; // DWM 圆角
                 _ = DwmSetWindowAttribute(hwnd, 33, ref pref, 4);
             }
@@ -336,7 +357,7 @@ public partial class SimpleWidgetWindow : Window
         _card.Background = _mat.Gloss
             ? null // 真折射液态玻璃：底由 SKSL 着色器绘制
             : new SolidColorBrush(Avalonia.Media.Color.Parse(_mat.CardHex));
-        _card.BorderBrush = Brush.Parse(_mat.Gloss ? "#59FFFFFF" : "#26FFFFFF");
+        _card.BorderBrush = Brush.Parse(_mat.Gloss ? "#59FFFFFF" : "#33FFFFFF");
         _card.BorderThickness = new Avalonia.Thickness(1);
         if (_scrim != null) _scrim.Background = Brushes.Transparent;
         if (_liquid != null)
@@ -824,7 +845,7 @@ public partial class SimpleWidgetWindow : Window
 
     private void Shuffle()
     {
-        if (_zipEntries == null || _zipEntries.Length == 0) { _sub.Text = "无缓存图（先在涩图合集下载）"; return; }
+        if (_zipEntries == null || _zipEntries.Length == 0) { _sub.Text = "无缓存图（先在梗图合集下载）"; return; }
         ShowEntry(_zipEntries[_rnd.Next(_zipEntries.Length)]);
         _sub.Text = $"共 {_zipEntries.Length} 张 · 左键换图 · 中键上一张";
     }

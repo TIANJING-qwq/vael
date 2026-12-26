@@ -63,7 +63,7 @@
                         <TextBlock x:Name="UpdateCardTitle" Text="本次更新" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock x:Name="UpdateCardBody"
                                    FontSize="13" Opacity="0.75" TextWrapping="Wrap"
-                                   Text="• 修复 GitHub API 限流时无法检查更新：新增网页通道兜底（releases/latest 跳转 → 拼安装包地址）&#10;• 版本日志 / 更新说明 / 线路检测 / 强制更新 同样支持兜底" />
+                                   Text="• 全局多语（简体中文 / English）· 「涩图合集」更名「梗图合集」&#10;• 小组件材质修复（云母/亚克力/液态玻璃）· 常见问题页虚拟化不卡顿 · 英文 README + 全套文档" />
                         <TextBlock Text="完整版本日志见「更新」页"
                                    FontSize="11" Opacity="0.45" />
                     </StackPanel>
@@ -138,7 +138,7 @@
                     </Grid>
                 </Button>
 
-                <!-- 涩图合集 -->
+                <!-- 梗图合集 -->
                 <Button Click="GalleryTile_Click"
                         Classes="card"
                         HorizontalAlignment="Stretch"
@@ -152,7 +152,7 @@
                         <TextBlock Grid.Column="0" Text="🖼" FontSize="22"
                                    VerticalAlignment="Center" Margin="0,0,16,0" />
                         <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                            <TextBlock Text="涩图合集" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="梗图合集" FontSize="16" FontWeight="SemiBold" />
                             <TextBlock Text="随机一图 · 每次打开都有惊喜" FontSize="12" Opacity="0.55" />
                         </StackPanel>
                         <TextBlock Grid.Column="2" Text="›" FontSize="24" Opacity="0.45"
@@ -199,7 +199,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 随机涩图（主页底部，点击进入合集） -->
+                <!-- 随机梗图（主页底部，点击进入合集） -->
                 <Button Click="GalleryTile_Click" Classes="card"
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                         Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="12">
