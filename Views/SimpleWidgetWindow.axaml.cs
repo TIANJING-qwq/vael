@@ -227,40 +227,48 @@ public partial class SimpleWidgetWindow : Window
         Content = _card;
         ApplyMaterial();
 
-        // 右键菜单：设置… / 置顶 / 关闭（参照 DesktopClock 的右键菜单）
+        // 右键菜单（MenuFlyout）：
+        //   ContextMenu 在这个无边框透明窗上的 popup 会以 0x0 打开（日志 isOpen=True 但屏幕看不见）→ 改用 flyout。
         try
         {
-            var menu = new ContextMenu();
-            var miSet = new MenuItem { Header = "设置…" };
+            var flyout = new MenuFlyout();
+            var miSet = new MenuItem { Header = LocalizationService.T("设置…") };
             miSet.Click += (_, _) => OpenConfig();
-            var miTop = new MenuItem { Header = "置顶" };
+            var miTop = new MenuItem { Header = LocalizationService.T("置顶") };
             miTop.Click += (_, _) =>
             {
                 Topmost = !Topmost;
                 MainWindow.PushToast("小组件", Topmost ? "已置顶" : "已取消置顶", 2);
             };
-            var miClose = new MenuItem { Header = "关闭" };
+            var miClose = new MenuItem { Header = LocalizationService.T("关闭") };
             miClose.Click += (_, _) => Close();
-            menu.Items.Add(miSet);
-            menu.Items.Add(miTop);
-            menu.Items.Add(new Separator());
-            menu.Items.Add(miClose);
-            _ctxMenu = menu;
+            flyout.Items.Add(miSet);
+            flyout.Items.Add(miTop);
+            flyout.Items.Add(new Separator());
+            flyout.Items.Add(miClose);
+            _ctxFlyout = flyout;
         }
         catch { }
 
-        // 窗体：左键/触摸空白=拖动 / 中键=梗图上一张 / 右键=弹出菜单
+        // 窗体：右键松开 → 弹菜单；左键/触摸空白=拖动；中键=梗图上一张
+        PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton != Avalonia.Input.MouseButton.Right) return;
+            try
+            {
+                _ctxFlyout?.ShowAt(_card);
+                LogService.Log("右键菜单已弹出(flyout)", "小组件");
+            }
+            catch (Exception ex) { LogService.Log($"打开右键菜单失败: {ex.Message}", "小组件"); }
+            e.Handled = true;
+        };
+
         PointerPressed += (_, e) =>
         {
             var pt = e.GetCurrentPoint(this);
             if (pt.Properties.IsRightButtonPressed ||
                 pt.Properties.PointerUpdateKind == Avalonia.Input.PointerUpdateKind.RightButtonPressed)
-            {
-                try { _ctxMenu?.Open(_card); LogService.Log($"右键菜单已打开（菜单={(_ctxMenu != null)} isOpen={_ctxMenu?.IsOpen}）", "小组件"); }
-                catch (Exception ex) { LogService.Log($"打开右键菜单失败: {ex.Message}", "小组件"); }
-                e.Handled = true;
-                return;
-            }
+                return; // 右键交给 PointerReleased 弹 flyout，不拖动
             if (pt.Properties.IsMiddleButtonPressed) { Prev(); e.Handled = true; }
             else if (IsLeftLikeAt(this, e)) BeginMoveDrag(e);
         };
@@ -280,7 +288,7 @@ public partial class SimpleWidgetWindow : Window
     }
 
     private System.Timers.Timer? _tickTimer;
-    private ContextMenu? _ctxMenu;
+    private MenuFlyout? _ctxFlyout;
     private void StopTick()
     {
         try { _tickTimer?.Stop(); _tickTimer?.Dispose(); } catch { }
