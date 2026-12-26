@@ -214,6 +214,15 @@ public partial class SimpleWidgetWindow : Window
         grid.Children.Add(_scrim);
         grid.Children.Add(_liquid);
         grid.Children.Add(panel);
+        // ★ 关闭/打开动画用的渐隐遮罩（盖在卡片上，不是缩卡片/改透明 —— 透明窗口露底会出方块）
+        _closeOverlay = new Border
+        {
+            Opacity = 0,
+            IsHitTestVisible = false,
+            CornerRadius = new Avalonia.CornerRadius(20),
+            Background = new SolidColorBrush(Color.Parse("#101114")),
+        };
+        grid.Children.Add(_closeOverlay);
         _card.Child = grid;
         Content = _card;
         ApplyMaterial();
@@ -279,10 +288,11 @@ public partial class SimpleWidgetWindow : Window
     }
 
     private bool _reallyClosing;
+    private Border? _closeOverlay;
 
     /// <summary>
-    /// 入场：只做卡片缩放 0.90→1（**不碰任何 Opacity**）。
-    /// 透明窗口里低 Opacity 会露白底（此前"打开/关闭动画闪白/时有时无"的根因），所以动画只用 transform。
+    /// 入场：遮罩 1→0 淡入（遮罩颜色随材质）。不碰 Opacity / 不改卡片尺寸：
+    /// 这个透明窗口露出的空白区域会显示成半透明方块（关闭/打开动画一直"闪方块"的根因）。
     /// </summary>
     protected override void OnOpened(EventArgs e)
     {
@@ -290,24 +300,25 @@ public partial class SimpleWidgetWindow : Window
         try
         {
             _card.Transitions = new Transitions();
-            _card.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+            _card.RenderTransform = TransformOperations.Parse("scale(1)");
+            if (_closeOverlay == null) return;
+            _closeOverlay.Opacity = 1;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            const double dur = 240;
+            const double dur = 230;
             var t = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
             t.Tick += (_, _) =>
             {
                 var p = Math.Clamp(sw.Elapsed.TotalMilliseconds / dur, 0, 1);
                 var eased = 1 - Math.Pow(1 - p, 3);
-                _card.RenderTransform = TransformOperations.Parse($"scale({0.90 + 0.10 * eased:0.###})");
-                if (p >= 1) { t.Stop(); _card.RenderTransform = TransformOperations.Parse("scale(1)"); }
+                _closeOverlay.Opacity = 1 - eased;
+                if (p >= 1) { t.Stop(); _closeOverlay.Opacity = 0; }
             };
-            _card.RenderTransform = TransformOperations.Parse("scale(0.90)");
             t.Start();
         }
         catch { }
     }
 
-    /// <summary>关闭前播缩小动画（只用 transform，避免透明窗 Opacity 露出白底），动画完再真关</summary>
+    /// <summary>关闭：遮罩 0→1 渐隐（盖满整张卡，不露窗口底），完了再真关</summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
@@ -316,16 +327,15 @@ public partial class SimpleWidgetWindow : Window
         e.Cancel = true;
         try
         {
-            _card.Transitions = new Transitions();
-            _card.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+            if (_closeOverlay == null) { Close(); return; }
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            const double dur = 200;
+            const double dur = 180;
             var t = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
             t.Tick += (_, _) =>
             {
                 var p = Math.Clamp(sw.Elapsed.TotalMilliseconds / dur, 0, 1);
                 var eased = 1 - Math.Pow(1 - p, 3);
-                _card.RenderTransform = TransformOperations.Parse($"scale({1 - 0.16 * eased:0.###})");
+                _closeOverlay.Opacity = eased;
                 if (p >= 1) { t.Stop(); Close(); }
             };
             t.Start();
@@ -386,6 +396,9 @@ public partial class SimpleWidgetWindow : Window
             _card.BorderThickness = new Avalonia.Thickness(1);
             if (_liquid != null) _liquid.IsVisible = false;
         }
+
+        if (_closeOverlay != null)
+            _closeOverlay.Background = new SolidColorBrush(Color.Parse(_mat.Gloss ? "#0B0C0E" : _mat.GradTo));
 
         SetForegrounds(_card, _mat.ForeBrush);
         StopLiquid();
