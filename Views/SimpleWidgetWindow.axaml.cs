@@ -280,42 +280,57 @@ public partial class SimpleWidgetWindow : Window
 
     private bool _reallyClosing;
 
-    /// <summary>关闭前播淡出+缩退动画（非线性），动画完再真关</summary>
+    /// <summary>
+    /// 入场：只做卡片缩放 0.90→1（**不碰任何 Opacity**）。
+    /// 透明窗口里低 Opacity 会露白底（此前"打开/关闭动画闪白/时有时无"的根因），所以动画只用 transform。
+    /// </summary>
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        try
+        {
+            _card.Transitions = new Transitions();
+            _card.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            const double dur = 240;
+            var t = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
+            t.Tick += (_, _) =>
+            {
+                var p = Math.Clamp(sw.Elapsed.TotalMilliseconds / dur, 0, 1);
+                var eased = 1 - Math.Pow(1 - p, 3);
+                _card.RenderTransform = TransformOperations.Parse($"scale({0.90 + 0.10 * eased:0.###})");
+                if (p >= 1) { t.Stop(); _card.RenderTransform = TransformOperations.Parse("scale(1)"); }
+            };
+            _card.RenderTransform = TransformOperations.Parse("scale(0.90)");
+            t.Start();
+        }
+        catch { }
+    }
+
+    /// <summary>关闭前播缩小动画（只用 transform，避免透明窗 Opacity 露出白底），动画完再真关</summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
         if (_reallyClosing || !IsVisible) return;
         _reallyClosing = true;
         e.Cancel = true;
-        _card.Transitions = new Transitions
+        try
         {
-            new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(260), Easing = new Avalonia.Animation.Easings.ExponentialEaseOut() },
-            new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(280), Easing = new Avalonia.Animation.Easings.ExponentialEaseOut() },
-        };
-        _card.Opacity = 0;
-        _card.RenderTransform = TransformOperations.Parse("scale(0.86)");
-        var t = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-        t.Tick += (_, _) => { t.Stop(); Close(); };
-        t.Start();
-    }
-
-    protected override void OnOpened(EventArgs e)
-    {
-        base.OnOpened(e);
-        // ★ 非线性入场：透明+缩小 → 就位（ExponentialEaseOut，无过冲）
-        _card.Transitions = new Transitions
-        {
-            new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(300), Easing = new Avalonia.Animation.Easings.ExponentialEaseOut() },
-            new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(400), Easing = new Avalonia.Animation.Easings.ExponentialEaseOut() },
-        };
-        _card.RenderTransformOrigin = new Avalonia.RelativePoint(0.5, 0.5, Avalonia.RelativeUnit.Relative);
-        _card.Opacity = 0;
-        _card.RenderTransform = TransformOperations.Parse("scale(0.88)");
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            _card.Opacity = 1;
-            _card.RenderTransform = TransformOperations.Parse("scale(1)");
-        }, Avalonia.Threading.DispatcherPriority.Loaded);
+            _card.Transitions = new Transitions();
+            _card.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            const double dur = 200;
+            var t = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
+            t.Tick += (_, _) =>
+            {
+                var p = Math.Clamp(sw.Elapsed.TotalMilliseconds / dur, 0, 1);
+                var eased = 1 - Math.Pow(1 - p, 3);
+                _card.RenderTransform = TransformOperations.Parse($"scale({1 - 0.16 * eased:0.###})");
+                if (p >= 1) { t.Stop(); Close(); }
+            };
+            t.Start();
+        }
+        catch { Close(); }
     }
 
     private void ApplyMaterial()
@@ -335,6 +350,9 @@ public partial class SimpleWidgetWindow : Window
                 _ = DwmSetWindowAttribute(hwnd, 38, ref sysBd, 4);
                 int pref = 2; // DWM 圆角
                 _ = DwmSetWindowAttribute(hwnd, 33, ref pref, 4);
+                // ★ 去掉 Win11 给窗口默认描的一圈亮边（DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE）
+                int none = unchecked((int)0xFFFFFFFE);
+                _ = DwmSetWindowAttribute(hwnd, 34, ref none, 4);
             }
         }
         catch { }
@@ -344,8 +362,8 @@ public partial class SimpleWidgetWindow : Window
             // ★ 真·液态玻璃：LiquidGlass（SKSL 采样壁纸 + 边缘折射）铺满整张卡。
             //   之前白边/裁字的根因：卡片 padding 把玻璃层缩进 14px、外加 SCA accent 发白 → 现改为全幅玻璃 + 内容层内边距
             _card.Background = null;
-            _card.BorderBrush = Brush.Parse("#40FFFFFF");
-            _card.BorderThickness = new Avalonia.Thickness(1);
+            _card.BorderBrush = Brushes.Transparent;
+            _card.BorderThickness = new Avalonia.Thickness(0);
             if (_liquid != null)
             {
                 _liquid.IsVisible = true;

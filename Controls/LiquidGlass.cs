@@ -189,8 +189,8 @@ float4 main(float2 p) {
 
     // 顶缘镜面高光（光来自左上） + 底缘内阴影
     float lit = clamp(dot(n, normalize(float2(-0.5, -0.86))), 0.0, 1.0);
-    col.rgb += edge * edge * (0.04 + 0.14 * lit);
-    col.rgb *= 1.0 - edge * clamp(n.y, 0.0, 1.0) * 0.18;
+    col.rgb += edge * edge * (0.012 + 0.05 * lit);
+    col.rgb *= 1.0 - edge * clamp(n.y, 0.0, 1.0) * 0.10;
     // 轻染色
     col.rgb = col.rgb * (1.0 - tintA) + tint * tintA;
     col.a = 1.0;
@@ -326,7 +326,7 @@ float4 main(float2 p) {
     }
 
     private static float AutoStrength(Rect r) => Math.Clamp((float)Math.Min(r.Width, r.Height) * 0.10f, 4f, 12f);
-    private static float Band(Rect r) => Math.Clamp((float)Math.Min(r.Width, r.Height) * 0.20f, 8f, 18f);
+    private static float Band(Rect r) => Math.Clamp((float)Math.Min(r.Width, r.Height) * 0.12f, 5f, 10f);
 
     private static PixelRect GetScreenBounds(Window win)
     {
