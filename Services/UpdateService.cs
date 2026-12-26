@@ -154,6 +154,30 @@ public sealed class UpdateService
         }
     }
 
+    /// <summary>
+    /// GitHub Release 正文是 Markdown，首页「本次更新」卡片和更新页时间线用纯 TextBlock 显示 →
+    /// 这里去掉 ## 标题/加粗/反引号等标记，列表项统一成「• 」，避免把 "## 修复 **xxx**" 原文亮出来。
+    /// </summary>
+    public static string ToPlainChangelog(string? md)
+    {
+        if (string.IsNullOrWhiteSpace(md)) return "";
+        var sb = new StringBuilder();
+        foreach (var raw in md.Replace("\r\n", "\n").Split('\n'))
+        {
+            var l = raw.TrimEnd();
+            if (l.StartsWith("### ")) l = l[4..];
+            else if (l.StartsWith("## ")) l = l[3..];
+            else if (l.StartsWith("# ")) l = l[2..];
+            else if (l.StartsWith("- ") || l.StartsWith("* ")) l = "• " + l[2..];
+            else if (l.StartsWith("> ")) l = l[2..];
+            l = l.Replace("**", "").Replace("__", "").Replace("`", "").Replace("~~", "");
+            sb.AppendLine(l);
+        }
+        var text = sb.ToString();
+        while (text.Contains("\n\n\n")) text = text.Replace("\n\n\n", "\n\n");
+        return text.Trim();
+    }
+
     /// <summary>获取 GitHub Releases 在线版本日志（tag, 正文），失败返回空</summary>
     public async Task<System.Collections.Generic.List<(string Tag, string Body)>> GetOnlineChangelogAsync(int count = 10)
     {
@@ -172,7 +196,7 @@ public sealed class UpdateService
             foreach (var rel in Newtonsoft.Json.Linq.JArray.Parse(json))
             {
                 var tag = (string?)rel["tag_name"] ?? "?";
-                var body = ((string?)rel["body"] ?? "").Trim();
+                var body = ToPlainChangelog((string?)rel["body"] ?? "");
                 if (tag.StartsWith("v", StringComparison.OrdinalIgnoreCase)) tag = tag[1..];
                 result.Add((tag, body));
             }
@@ -181,12 +205,53 @@ public sealed class UpdateService
         return result;
     }
 
-    /// <summary>安装器命令行：静默级别 + 就地覆盖当前程序目录（便携版关键）</summary>
+    /// <summary>安装器命令行：静默级别 + 就地覆盖当前程序目录（便携版关键）+ 安装日志</summary>
     private static string BuildSetupArgs(bool silentInstall)
     {
         var mode = silentInstall ? "/VERYSILENT" : "/SILENT";
         var dir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-        return $"{mode} /NORESTART /SUPPRESSMSGBOXES /DIR=\"{dir}\"";
+        var log = Path.Combine(ConfigManager.AppDataDir, "logs", "setup_update.log");
+        try { Directory.CreateDirectory(Path.GetDirectoryName(log)!); } catch { }
+        // 全后台：连同错误框一起抑制；可见进度模式：保留错误提示框，失败时用户能看到原因
+        var suppress = silentInstall ? " /SUPPRESSMSGBOXES" : "";
+        return $"{mode} /NORESTART{suppress} /DIR=\"{dir}\" /LOG=\"{log}\"";
+    }
+
+    /// <summary>
+    /// 启动安装器后尽快退出本进程：安装器约 0.5~0.8s 后开始替换文件，
+    /// 本进程必须在此之前释放 SBtools.dll / SBtools.exe 的占用（否则 MoveFile 报 in use）。
+    /// 之前等 1.2s 再退 → 与安装器抢文件锁；配合 AppMutex 更会直接让静默安装取消。
+    /// </summary>
+    private static async Task ExitForInstallerAsync()
+    {
+        await Task.Delay(300);
+        Environment.Exit(0);
+    }
+
+    /// <summary>上次更新尝试的目标版本（供下次启动判断更新是否被拦截/中断）</summary>
+    public static string UpdateAttemptFile => Path.Combine(ConfigManager.AppDataDir, "update_attempt.txt");
+
+    private static void WriteUpdateAttempt(string? targetVersion)
+    {
+        try
+        {
+            Directory.CreateDirectory(ConfigManager.AppDataDir);
+            File.WriteAllText(UpdateAttemptFile, (targetVersion ?? "").Trim().TrimStart('v', 'V'));
+        }
+        catch { }
+    }
+
+    /// <summary>读取并清除更新尝试标记；返回上次想装到的版本号（没有则 null）</summary>
+    public string? ConsumeUpdateAttempt()
+    {
+        try
+        {
+            if (!File.Exists(UpdateAttemptFile)) return null;
+            var t = File.ReadAllText(UpdateAttemptFile).Trim();
+            File.Delete(UpdateAttemptFile);
+            return t;
+        }
+        catch { return null; }
     }
 
     /// <summary>更新器重启参数文件（安装器 [Code] 读取后拉起程序）</summary>
@@ -277,12 +342,12 @@ public sealed class UpdateService
             try { File.Delete(setupPath + ":Zone.Identifier"); } catch { }
 
             WriteRelaunchArgs(); // 保留当前启动模式（开机静默 → 更新后仍静默）
+            WriteUpdateAttempt(tagName);
             LogService.Log($"安装包就绪: {setupPath}，启动更新器（带进度条，装完自动重启）", "更新");
             var psi = new ProcessStartInfo(setupPath) { UseShellExecute = true };
             psi.Arguments = BuildSetupArgs(silentInstall: false);
             Process.Start(psi);
-            await Task.Delay(1000);
-            Environment.Exit(0);
+            await ExitForInstallerAsync();
             return true;
         }
         catch (Exception ex)
@@ -355,6 +420,7 @@ public sealed class UpdateService
 
                     // ★ 记录重启模式：开机静默启动的实例，更新重启后仍保持静默（不弹主窗口）
                     WriteRelaunchArgs();
+                    WriteUpdateAttempt(LatestVersion);
 
                     try { DownloadCompleted?.Invoke(true); } catch { }
                     // silentInstall=true：/VERYSILENT 全后台无窗口；否则 /SILENT 显示进度条
@@ -364,8 +430,7 @@ public sealed class UpdateService
                     psi.Arguments = BuildSetupArgs(silentInstall);
                     LogService.Log($"启动安装器（{psi.Arguments}）", "更新");
                     Process.Start(psi);
-                    await Task.Delay(1200);
-                    Environment.Exit(0);
+                    await ExitForInstallerAsync();
                     return true;
                 }
                 // ★ Windows 不再回退 ZIP 更新：解压 dll 到 AppData 正是误报根源

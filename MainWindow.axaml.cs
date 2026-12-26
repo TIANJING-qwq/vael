@@ -67,10 +67,16 @@ public partial class MainWindow : Window
         NavView.SelectedItem = NavView.MenuItems[0];
         ContentFrame.Navigate(typeof(FeaturesView));
 
-        // ★ Frame 真正换页后再扫描挂钩下拉动画
-        // （Frame.Navigate 延迟换内容，SelectionChanged 时 Content 还是旧页）
+        // ★ Frame 真正换页后再扫描挂钩下拉动画（Navigate 延迟换内容）
+        //   入场动画与返回键状态也必须在这里更新，否则会动到旧页/恒亮
         ContentFrame.GetObservable(ContentProperty)
-            .Subscribe(page => PopupAnimator.HookAll(page as Visual));
+            .Subscribe(page =>
+            {
+                PopupAnimator.HookAll(page as Visual);
+                AnimateContentIn();
+                UpdateBackButtonState();
+                if (page is Views.SettingsView sv) sv.OnEnter();
+            });
 
         _scheduler = new PlaybackScheduler(OnScheduleStart, OnScheduleStop);
         ApplyScheduleConfig();
@@ -92,14 +98,6 @@ public partial class MainWindow : Window
             }
             catch (Exception ex) { LogService.Log($"小组件恢复失败: {ex.Message}", "小组件"); }
             try { if (DockWindow.ShouldRestore) DockWindow.ShowOrCreate(); } catch { } // Aqua Dock 会话恢复
-            try
-            {
-                if (ConfigManager.Instance.DesktopWidgetEnabled &&
-                    !SimpleWidgetWindow.HasOpen(SimpleWidgetWindow.Kind.Perf))
-                    new SimpleWidgetWindow(SimpleWidgetWindow.Kind.Perf,
-                        new SimpleWidgetWindow.Config { Title = "性能监控" }).Show();
-            }
-            catch { }
         };
         widgetRestoreTimer.Start();
         // 退出时兜底保存小组件会话
@@ -166,13 +164,34 @@ public partial class MainWindow : Window
     // ============================================================
     // 延迟检查更新
     // ============================================================
+    private bool _updateCheckStarted;
+
     private void StartUpdateCheckDelayed()
     {
+        if (_updateCheckStarted) return;   // 静默启动路径 + Opened 会各调一次 → 只检查一次
+        _updateCheckStarted = true;
         _ = Task.Run(async () =>
         {
             try
             {
                 await Task.Delay(1500);
+
+                // ★ 上次更新是否没装成（被安全软件拦截 / 取消）：给出明确指引，不再默默失败
+                try
+                {
+                    var attempted = UpdateService.Instance.ConsumeUpdateAttempt();
+                    if (!string.IsNullOrEmpty(attempted) &&
+                        Version.TryParse(attempted, out var want) &&
+                        Version.TryParse(UpdateService.Instance.CurrentVersion, out var cur) &&
+                        want > cur)
+                    {
+                        var msg = $"上次更新到 v{attempted} 未完成（安装被安全软件拦截或已取消），当前仍是 v{cur}。" +
+                                  "如使用火绒等安全软件，请先把 Vael 安装目录加入信任区再重试；也可到 GitHub Releases 手动下载安装包。";
+                        LogService.Log(msg, "更新");
+                        await Dispatcher.UIThread.InvokeAsync(() => PushToast("更新未完成", msg, 10));
+                    }
+                }
+                catch { }
 
                 // ★ 旧版遗留的"已下载待安装"（ZIP 替换方案已废弃）：静默清理，不再弹窗
                 if (UpdateService.Instance.HasPendingUpdate)
@@ -234,16 +253,14 @@ public partial class MainWindow : Window
                 case "optimization": ContentFrame.Navigate(typeof(OptimizationView)); break;
                 case "problems":     ContentFrame.Navigate(typeof(WindowsProblemsView)); break;
                 case "backup":       ContentFrame.Navigate(typeof(BackupView));        break;
-                case "tools":        ContentFrame.Navigate(typeof(SystemToolsView));  break;
+                case "widgets":      ContentFrame.Navigate(typeof(WidgetView));        break;
                 case "lab":          ContentFrame.Navigate(typeof(LabView));          break;
                 case "update":       ContentFrame.Navigate(typeof(UpdateView));       break;
-                case "gallery":      ContentFrame.Navigate(typeof(GalleryView));      break;
                 case "plugins":      ContentFrame.Navigate(typeof(PluginsView));      break;
                 case "settings":
                     ContentFrame.Navigate(typeof(SettingsView));
-                    (ContentFrame.Content as SettingsView)?.OnEnter();
                     break;
-                case "about":        ContentFrame.Navigate(typeof(AboutView));        break;
+                case "about":        ContentFrame.Navigate(typeof(AboutView));         break;
                 default:
                     // ★ 插件注册的选项卡：tag = plugin:{id}
                     if (tag.StartsWith("plugin:", StringComparison.Ordinal) &&
@@ -251,9 +268,14 @@ public partial class MainWindow : Window
                         ContentFrame.Content = page(); // 插件页实例直接承载
                     break;
             }
-
-            AnimateContentIn();
+            UpdateBackButtonState();
         }
+    }
+
+    private void UpdateBackButtonState()
+    {
+        try { NavView.IsBackEnabled = ContentFrame.Content is not null and not FeaturesView; }
+        catch { }
     }
 
     // ============================================================
@@ -726,35 +748,18 @@ public partial class MainWindow : Window
     /// <summary>供其它页面调用的「播放 CCTV」入口（恢复上次频道）</summary>
     public static void PlayCctv() => _instance?.TestPlayLastChannel();
 
-    /// <summary>功能页卡片入口：进入涩图合集（侧边栏已隐藏该项）</summary>
+    /// <summary>功能页卡片入口：进入涩图合集（侧边栏无该项 → 清空选中态）</summary>
     public static void ShowGallery()
     {
         if (_instance == null) return;
+        _instance.NavView.SelectedItem = null;
         _instance.ContentFrame.Navigate(typeof(GalleryView));
-        PopupAnimator.HookAll(_instance.ContentFrame.Content as Visual);
     }
 
-    /// <summary>功能页卡片入口：进入小组件页</summary>
+    /// <summary>功能页卡片入口：进入小组件页（走侧栏「小组件」选中项，选中态自动同步）</summary>
     public static void ShowWidgetPage()
     {
-        if (_instance == null) return;
-        _instance.ContentFrame.Navigate(typeof(WidgetView));
-        PopupAnimator.HookAll(_instance.ContentFrame.Content as Visual);
-    }
-
-    /// <summary>桌面性能小组件开关</summary>
-    public static void ToggleWidget()
-    {
-        if (ConfigManager.Instance.DesktopWidgetEnabled)
-        {
-            ConfigManager.Instance.DesktopWidgetEnabled = false;
-            WidgetWindow.Instance?.Close();
-        }
-        else
-        {
-            ConfigManager.Instance.DesktopWidgetEnabled = true;
-            new WidgetWindow().Show();
-        }
+        NavigateTo("widgets");
     }
 
     private void StartPlayer(string channelName, string toastTitle, string logSource)

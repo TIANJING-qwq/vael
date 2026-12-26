@@ -13,7 +13,6 @@ public class NetworkViewModel : ReactiveObject
     private readonly NetworkMonitor _monitor;
 
     private bool _autoConnectEnabled = true;
-    private bool _autoVerifyEnabled = true;
     private string _statusText = "正在检测...";
     private string _statusColor = "Gray";
     private string _ipInfo = "本地IP: 检测中... | 公网IP: 检测中...";
@@ -22,16 +21,16 @@ public class NetworkViewModel : ReactiveObject
 
     public ObservableCollection<string> ConnectionHistory { get; } = new();
 
+    /// <summary>断网自动认证（持久化，直接驱动 NetworkMonitor）</summary>
     public bool AutoConnectEnabled
     {
         get => _autoConnectEnabled;
-        set => this.RaiseAndSetIfChanged(ref _autoConnectEnabled, value);
-    }
-
-    public bool AutoVerifyEnabled
-    {
-        get => _autoVerifyEnabled;
-        set => this.RaiseAndSetIfChanged(ref _autoVerifyEnabled, value);
+        set
+        {
+            if (_autoConnectEnabled == value) return;
+            this.RaiseAndSetIfChanged(ref _autoConnectEnabled, value);
+            try { ConfigManager.Instance.AutoConnectEnabled = value; } catch { }
+        }
     }
 
     public int AttemptCount
@@ -70,6 +69,7 @@ public class NetworkViewModel : ReactiveObject
     public NetworkViewModel()
     {
         _monitor = NetworkMonitor.Instance;
+        try { _autoConnectEnabled = ConfigManager.Instance.AutoConnectEnabled; } catch { }
 
         ConnectCommand = ReactiveCommand.CreateFromTask(ExecuteConnect);
         RefreshCommand = ReactiveCommand.CreateFromTask(ExecuteRefresh);

@@ -51,7 +51,20 @@ public partial class SimpleWidgetWindow : Window
     /// <summary>材质切换广播（DockWindow 等非 SimpleWidgetWindow 窗口跟随）</summary>
     public static event Action<MatInfo>? MaterialChanged;
 
-    private static MatInfo _mat = Materials[0];
+    private static MatInfo _mat = LoadMaterialFromConfig();
+
+    private static MatInfo LoadMaterialFromConfig()
+    {
+        try
+        {
+            var n = ConfigManager.Instance.WidgetMaterial;
+            var m = Materials.FirstOrDefault(x => x.Name == n);
+            if (!string.IsNullOrEmpty(m.Name)) return m;
+        }
+        catch { }
+        return Materials[0];
+    }
+
     public static MatInfo Material
     {
         get => _mat;
@@ -59,7 +72,7 @@ public partial class SimpleWidgetWindow : Window
         {
             _mat = value;
             foreach (var w in _all) w.ApplyMaterial();
-            try { WidgetWindow.Instance?.ApplyMaterial(value); } catch { }
+            try { ConfigManager.Instance.WidgetMaterial = value.Name; } catch { }
             try { MaterialChanged?.Invoke(value); } catch { }
         }
     }
@@ -203,16 +216,23 @@ public partial class SimpleWidgetWindow : Window
 
         _all.Add(this);
         EnsureAutoSave(); // ★ 定时持久化：进程被结束也能保住会话
-        Closed += (_, _) => { _all.Remove(this); StopLiquid(); SaveSession(); };
+        Closed += (_, _) => { _all.Remove(this); StopLiquid(); SaveSession(); StopTick(); };
         Position = new Avalonia.PixelPoint(
             (int)(Screens.Primary?.WorkingArea.Width - (int)Width - 20 ?? 1200),
             90 + _rnd.Next(200));
 
-        var t = new System.Timers.Timer(1000) { AutoReset = true };
-        t.Elapsed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(Tick);
-        t.Start();
+        _tickTimer = new System.Timers.Timer(1000) { AutoReset = true };
+        _tickTimer.Elapsed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(Tick);
+        _tickTimer.Start();
         Tick();
         Action(); // 初始内容
+    }
+
+    private System.Timers.Timer? _tickTimer;
+    private void StopTick()
+    {
+        try { _tickTimer?.Stop(); _tickTimer?.Dispose(); } catch { }
+        _tickTimer = null;
     }
 
     private bool _reallyClosing;
@@ -403,6 +423,10 @@ public partial class SimpleWidgetWindow : Window
 
     /// <summary>某类小组件是否已开</summary>
     public static bool HasOpen(Kind k) => _all.Any(w => w._kind == k);
+
+    /// <summary>按 Kind+标题查找已打开的小组件（含会话恢复出来的窗；供小组件页做开关）</summary>
+    public static SimpleWidgetWindow? FindOpen(Kind k, string title)
+        => _all.FirstOrDefault(w => w._kind == k && string.Equals(w._cfg.Title, title, StringComparison.Ordinal));
 
     /// <summary>当前打开的小组件数量（启动恢复日志用）</summary>
     public static int OpenCount => _all.Count;

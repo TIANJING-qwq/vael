@@ -165,7 +165,14 @@ public partial class SettingsView : UserControl
         // ★ 退出安全码
         var quitPwdSwitch = this.FindControl<ToggleSwitch>("QuitPasswordSwitch");
         if (quitPwdSwitch != null)
+        {
+            // 旧配置可能"已启用 + 空码"（旧 bug 造成）：清掉这个无效状态
+            string code;
+            try { code = _config.QuitPassword; } catch { code = ""; }
+            if (_config.QuitPasswordEnabled && string.IsNullOrEmpty(code))
+                _config.QuitPasswordEnabled = false;
             quitPwdSwitch.IsChecked = _config.QuitPasswordEnabled;
+        }
 
         var quitPwdBox = this.FindControl<TextBox>("QuitPasswordBox");
         if (quitPwdBox != null)
@@ -197,6 +204,15 @@ public partial class SettingsView : UserControl
         _isUnlocked = false;
         ApplyLockState();
         LoadAdminStartState();
+
+        // 外部可能改过配置（如关闭确认框的「不再询问」），Frame 缓存复用时同步回控件
+        var minTray = this.FindControl<ToggleSwitch>("MinTraySwitch");
+        if (minTray != null)
+        {
+            _isInitializing = true;
+            minTray.IsChecked = _config.MinimizeToTrayOnClose;
+            _isInitializing = false;
+        }
     }
 
     /// <summary>安全码是否已开启且已设置</summary>
@@ -754,16 +770,32 @@ public partial class SettingsView : UserControl
     {
         if (_isInitializing) return;
         var sw = this.FindControl<ToggleSwitch>("AutoStartSwitch");
-        var value = sw?.IsChecked == true;
-        _config.AutoStartOnBoot = value;
+        if (sw == null) return;
+        bool value = sw.IsChecked == true;
 
         try
         {
             AutoStartManager.Apply(value);
+
+            // ★ 以注册表真实状态为准：写失败/未生效时不让开关假装成功
+            bool actual = AutoStartManager.IsEnabled();
+            if (actual != value) throw new Exception("注册表写入未生效");
+
+            _config.AutoStartOnBoot = value;
+
+            // ★ 与「以管理员身份启动」互斥：两个开关同时开 = 登录时启动两次
+            if (value && _adminTaskExists)
+                _ = ApplyAdminStartAsync(false);
+
             MainWindow.PushToast("开机自启动", value ? "已开启" : "已关闭");
         }
         catch (Exception ex)
         {
+            bool actual = AutoStartManager.IsEnabled();
+            _isInitializing = true;
+            sw.IsChecked = actual;
+            _isInitializing = false;
+            _config.AutoStartOnBoot = actual;
             MainWindow.PushToast("设置失败", ex.Message);
         }
     }
@@ -784,15 +816,19 @@ public partial class SettingsView : UserControl
     // ============================================================
     private const string AdminTaskName = "VaelAdminStart";
     private bool _adminInit;
+    private bool _adminTaskExists;
+    private bool _adminBusy;
 
     private void AdminStartSwitch_Changed(object? sender, RoutedEventArgs e)
     {
-        if (_adminInit || _isInitializing) return;
+        if (_adminInit || _isInitializing || _adminBusy) return;
         _ = ApplyAdminStartAsync(AdminStartSwitch.IsChecked == true);
     }
 
     private async Task ApplyAdminStartAsync(bool enable)
     {
+        if (_adminBusy) return;
+        _adminBusy = true;
         try
         {
             var exePath = Environment.ProcessPath
@@ -802,17 +838,51 @@ public partial class SettingsView : UserControl
                 : $"/delete /tn \"{AdminTaskName}\" /f";
 
             var (code, output) = await RunProcessAsync("schtasks", args);
-            AdminStartStatusText.Text = enable
-                ? (code == 0
-                    ? "已启用：登录时以最高权限自动启动（无需 UAC 确认）"
-                    : "创建失败，请以管理员身份运行程序后重试")
-                : "未启用";
+
+            // ★ 以真实查询结果为准（schtasks 输出本地化，不能只看文案/退出码）
+            var (qcode, _) = await RunProcessAsync("schtasks", $"/query /tn \"{AdminTaskName}\"");
+            bool exists = qcode == 0;
+            _adminTaskExists = exists;
             LogService.Log($"管理员自启 {(enable ? "创建" : "删除")} 结果: {code} {output}", "设置");
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _adminInit = true;
+                if (AdminStartSwitch != null) AdminStartSwitch.IsChecked = exists;
+                if (AdminStartStatusText != null)
+                    AdminStartStatusText.Text = exists
+                        ? "已启用：登录时以最高权限自动启动（无需 UAC 确认）"
+                        : (enable ? "创建失败：请以管理员身份运行程序后重试" : "未启用");
+                _adminInit = false;
+
+                if (enable && exists)
+                {
+                    // ★ 管理员自启成功 → 停用普通 Run 键自启，避免登录时启动两次
+                    try
+                    {
+                        AutoStartManager.Apply(false);
+                        _config.AutoStartOnBoot = false;
+                        _isInitializing = true;
+                        if (AutoStartSwitch != null) AutoStartSwitch.IsChecked = false;
+                        _isInitializing = false;
+                    }
+                    catch { }
+                }
+            });
         }
         catch (Exception ex)
         {
-            AdminStartStatusText.Text = $"操作失败: {ex.Message}";
+            var (qcode, _) = await RunProcessAsync("schtasks", $"/query /tn \"{AdminTaskName}\"");
+            _adminTaskExists = qcode == 0;
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _adminInit = true;
+                if (AdminStartSwitch != null) AdminStartSwitch.IsChecked = _adminTaskExists;
+                _adminInit = false;
+                if (AdminStartStatusText != null) AdminStartStatusText.Text = $"操作失败: {ex.Message}";
+            });
         }
+        finally { _adminBusy = false; }
     }
 
     private async void LoadAdminStartState()
@@ -821,8 +891,27 @@ public partial class SettingsView : UserControl
         {
             var (code, _) = await RunProcessAsync("schtasks", $"/query /tn \"{AdminTaskName}\"");
             var exists = code == 0;
-            Dispatcher.UIThread.Post(() =>
+            _adminTaskExists = exists;
+
+            // ★ 旧 bug：初始化只信 config，系统真实状态与开关脱节。
+            //   这里以注册表 / 计划任务真实状态为准回写，并把「两个自启动同时开」的旧配置收敛。
+            bool runKey = OperatingSystem.IsWindows() && AutoStartManager.IsEnabled();
+            bool runKeyChanged = false;
+            if (OperatingSystem.IsWindows())
             {
+                if (runKey != _config.AutoStartOnBoot) _config.AutoStartOnBoot = runKey;
+                if (exists && runKey)
+                {
+                    try { AutoStartManager.Apply(false); runKey = false; runKeyChanged = true; _config.AutoStartOnBoot = false; } catch { }
+                }
+            }
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _isInitializing = true;
+                if (AutoStartSwitch != null && OperatingSystem.IsWindows()) AutoStartSwitch.IsChecked = runKey;
+                _isInitializing = false;
+
                 _adminInit = true;
                 if (AdminStartSwitch != null) AdminStartSwitch.IsChecked = exists;
                 if (AdminStartStatusText != null)
@@ -830,6 +919,9 @@ public partial class SettingsView : UserControl
                         ? "已启用：登录时以最高权限自动启动（无需 UAC 确认）"
                         : "未启用";
                 _adminInit = false;
+
+                if (runKeyChanged)
+                    MainWindow.PushToast("开机自启动", "检测到两种自启动同时开启，已保留管理员自启并关闭普通自启");
             });
         }
         catch { }
@@ -885,6 +977,17 @@ public partial class SettingsView : UserControl
         if (sw == null) return;
 
         bool want = sw.IsChecked == true;
+
+        // ★ 旧 bug：安全码还没设置时也能把开关打开，界面显示"已开启"但实际不生效。
+        if (want && string.IsNullOrEmpty(_config.QuitPassword))
+        {
+            _isInitializing = true;
+            sw.IsChecked = false;
+            _isInitializing = false;
+
+            MainWindow.PushToast("退出安全码", "请先在下方设置并保存安全码");
+            return;
+        }
 
         // ★ 关闭安全码前必须先验证当前安全码
         if (!want && HasSecurityCode())

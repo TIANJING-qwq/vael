@@ -37,7 +37,7 @@
                                PaneDisplayMode="Left"
                                IsSettingsVisible="False"
                                IsBackButtonVisible="True"
-                               IsBackEnabled="True"
+                               IsBackEnabled="False"
                                BackRequested="NavView_BackRequested"
                                Background="Transparent"
                                SelectionChanged="NavView_SelectionChanged">
@@ -46,6 +46,12 @@
                 <fluent:NavigationViewItem Content="功能" Tag="features">
                     <fluent:NavigationViewItem.IconSource>
                         <fluent:SymbolIconSource Symbol="Home" />
+                    </fluent:NavigationViewItem.IconSource>
+                </fluent:NavigationViewItem>
+
+                <fluent:NavigationViewItem Content="小组件" Tag="widgets">
+                    <fluent:NavigationViewItem.IconSource>
+                        <fluent:SymbolIconSource Symbol="ViewAll" />
                     </fluent:NavigationViewItem.IconSource>
                 </fluent:NavigationViewItem>
 

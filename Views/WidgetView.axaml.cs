@@ -34,7 +34,6 @@ public partial class WidgetView : UserControl
         ("\uE718", "Aqua Dock", "macOS风程序坞", "dock"),
     };
 
-    private readonly Dictionary<string, Window> _open = new();
     private System.Timers.Timer? _restTimer;
 
     // ===== 插件注册的卡片（静态注册表，页面每次重建都重新挂载） =====
@@ -172,43 +171,76 @@ public partial class WidgetView : UserControl
         catch { }
     }
 
-    /// <summary>点击开启，再次点击关闭</summary>
+    /// <summary>卡片 key → 对应窗口的 Kind+标题（与创建时一致，才能和会话恢复出来的窗对上）</summary>
+    private static (SimpleWidgetWindow.Kind Kind, string Title)? TargetOf(string key) => key switch
+    {
+        "perf" => (SimpleWidgetWindow.Kind.Perf, "性能监控"),
+        "clock" => (SimpleWidgetWindow.Kind.Clock, "时钟"),
+        "gaokao" => (SimpleWidgetWindow.Kind.Countdown, "高考倒计时"),
+        "countdown" => (SimpleWidgetWindow.Kind.Countdown, "倒计时"),
+        "gallery" => (SimpleWidgetWindow.Kind.Gallery, "随机涩图"),
+        "dice" => (SimpleWidgetWindow.Kind.Dice, "骰子"),
+        "coin" => (SimpleWidgetWindow.Kind.Coin, "抛硬币"),
+        "quote" => (SimpleWidgetWindow.Kind.Quote, "一言"),
+        "roll" => (SimpleWidgetWindow.Kind.Roll, "随机点名"),
+        "question" => (SimpleWidgetWindow.Kind.Roll, "随机题号"),
+        "pomodoro" => (SimpleWidgetWindow.Kind.Pomodoro, "番茄钟"),
+        "calc" => (SimpleWidgetWindow.Kind.Calc, "计算器"),
+        "battery" => (SimpleWidgetWindow.Kind.Battery, "电池"),
+        "disk" => (SimpleWidgetWindow.Kind.Battery, "C 盘"),
+        "rest" => (SimpleWidgetWindow.Kind.Quote, "休息提醒"),
+        "memwatch" => (SimpleWidgetWindow.Kind.Battery, "内存占用"),
+        _ => null,
+    };
+
+    /// <summary>点击开启，再次点击关闭（会话恢复出来的窗也算“已开”，不再是重复新开）</summary>
     private void Widget_Click(object? sender, RoutedEventArgs e)
     {
         try
         {
-        var key = (sender as Button)?.Tag as string ?? "";
-        if (_open.TryGetValue(key, out var exist))
-        {
-            exist.Close();
-            _open.Remove(key);
-            MainWindow.PushToast("🔕", "小组件已关闭", 2);
-            return;
-        }
+            var key = (sender as Button)?.Tag as string ?? "";
 
-        Window w = key switch
-        {
-            "perf" => New(SimpleWidgetWindow.Kind.Perf, "性能监控"),
-            "clock" => New(SimpleWidgetWindow.Kind.Clock, "时钟"),
-            "gaokao" => New(SimpleWidgetWindow.Kind.Countdown, "高考倒计时",
-                c => { var t = new DateTime(DateTime.Now.Year, 6, 7); if (DateTime.Now > t) t = t.AddYears(1); c.Target = t; }),
-            "countdown" => New(SimpleWidgetWindow.Kind.Countdown, "倒计时", c => c.Target = DateTime.Now.AddDays(30)),
-            "gallery" => New(SimpleWidgetWindow.Kind.Gallery, "随机涩图"),
-            "dice" => New(SimpleWidgetWindow.Kind.Dice, "骰子", c => c.DiceFaces = 6),
-            "coin" => New(SimpleWidgetWindow.Kind.Coin, "抛硬币"),
-            "quote" => New(SimpleWidgetWindow.Kind.Quote, "一言"),
-            "roll" => New(SimpleWidgetWindow.Kind.Roll, "随机点名", c => c.Range = 45),
-            "question" => New(SimpleWidgetWindow.Kind.Roll, "随机题号", c => c.Range = 100),
-            "pomodoro" => New(SimpleWidgetWindow.Kind.Pomodoro, "番茄钟", c => c.PomoMinutes = 25),
-            "calc" => New(SimpleWidgetWindow.Kind.Calc, "计算器"),
-            "battery" => New(SimpleWidgetWindow.Kind.Battery, "电池"),
-            "disk" => NewDiskWidget(),
-            "rest" => StartRestReminder(),
-            "memwatch" => New(SimpleWidgetWindow.Kind.Battery, "内存占用"), // 复用布局
-            "dock" => DockWindow.ShowOrCreate(), // AquaDesk 风程序坞（独立窗，状态自持久化）
-            _ => throw new ArgumentException(key),
-        };
-        if (w != null) { _open[key] = w; w.Closed += (_, _) => _open.Remove(key); }
+            if (key == "dock")
+            {
+                if (DockWindow.Instance != null)
+                {
+                    DockWindow.Instance.Close();
+                    MainWindow.PushToast("小组件", "Aqua Dock 已关闭", 2);
+                }
+                else DockWindow.ShowOrCreate();
+                return;
+            }
+
+            if (TargetOf(key) is { } t && SimpleWidgetWindow.FindOpen(t.Kind, t.Title) is { } exist)
+            {
+                exist.Close();
+                if (key == "rest") StopRestTimer();
+                MainWindow.PushToast("小组件", "已关闭", 2);
+                return;
+            }
+
+            Window w = key switch
+            {
+                "perf" => New(SimpleWidgetWindow.Kind.Perf, "性能监控"),
+                "clock" => New(SimpleWidgetWindow.Kind.Clock, "时钟"),
+                "gaokao" => New(SimpleWidgetWindow.Kind.Countdown, "高考倒计时",
+                    c => { var t = new DateTime(DateTime.Now.Year, 6, 7); if (DateTime.Now > t) t = t.AddYears(1); c.Target = t; }),
+                "countdown" => New(SimpleWidgetWindow.Kind.Countdown, "倒计时", c => c.Target = DateTime.Now.AddDays(30)),
+                "gallery" => New(SimpleWidgetWindow.Kind.Gallery, "随机涩图"),
+                "dice" => New(SimpleWidgetWindow.Kind.Dice, "骰子", c => c.DiceFaces = 6),
+                "coin" => New(SimpleWidgetWindow.Kind.Coin, "抛硬币"),
+                "quote" => New(SimpleWidgetWindow.Kind.Quote, "一言"),
+                "roll" => New(SimpleWidgetWindow.Kind.Roll, "随机点名", c => c.Range = 45),
+                "question" => New(SimpleWidgetWindow.Kind.Roll, "随机题号", c => c.Range = 100),
+                "pomodoro" => New(SimpleWidgetWindow.Kind.Pomodoro, "番茄钟", c => c.PomoMinutes = 25),
+                "calc" => New(SimpleWidgetWindow.Kind.Calc, "计算器"),
+                "battery" => New(SimpleWidgetWindow.Kind.Battery, "电池"),
+                "disk" => NewDiskWidget(),
+                "rest" => StartRestReminder(),
+                "memwatch" => New(SimpleWidgetWindow.Kind.Battery, "内存占用"), // 复用布局
+                _ => throw new ArgumentException(key),
+            };
+            MainWindow.PushToast("小组件", "已开启", 2);
         }
         catch (Exception ex)
         {
@@ -237,7 +269,7 @@ public partial class WidgetView : UserControl
 
     private SimpleWidgetWindow StartRestReminder()
     {
-        _restTimer?.Stop();
+        StopRestTimer();
         var w = New(SimpleWidgetWindow.Kind.Quote, "休息提醒");
         _restTimer = new System.Timers.Timer(20 * 60_000) { AutoReset = true };
         int n = 0;
@@ -247,6 +279,13 @@ public partial class WidgetView : UserControl
             MainWindow.PushToast("💧", $"已专注 {20 * n} 分钟，喝水休息一下眼睛！", 8);
         });
         _restTimer.Start();
+        w.Closed += (_, _) => StopRestTimer(); // 关窗即停，不再后台空转弹提醒
         return w;
+    }
+
+    private void StopRestTimer()
+    {
+        try { _restTimer?.Stop(); _restTimer?.Dispose(); } catch { }
+        _restTimer = null;
     }
 }

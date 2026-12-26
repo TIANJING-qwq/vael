@@ -190,6 +190,9 @@ public sealed class NetworkMonitor : IDisposable
 
             if (!connected)
             {
+                // ★ 真开关：关闭「断网自动认证」后只探测状态、不自动提交认证（手动「立即连接」仍可用）
+                if (ConfigManager.Instance.AutoConnectEnabled)
+                {
                 var now = DateTime.Now;
                 if ((now - _lastAuthAttempt).TotalSeconds >= AuthThrottleSeconds)
                 {
@@ -241,6 +244,7 @@ public sealed class NetworkMonitor : IDisposable
                             EmitLog("自动认证失败（可能是账号密码未配置）");
                         }
                     }
+                }
                 }
             }
             else

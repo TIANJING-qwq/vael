@@ -2,7 +2,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="SBtools.Views.NetworkView">
 
-    <TabControl Margin="12">
+    <Grid RowDefinitions="Auto,*">
+        <StackPanel Grid.Row="0" Margin="26,20,26,2" Spacing="4">
+            <TextBlock Text="网络" FontSize="28" FontWeight="Bold" />
+            <TextBlock Text="校园网认证 · 定时播放 CCTV" FontSize="13" Opacity="0.6" />
+        </StackPanel>
+
+        <TabControl Grid.Row="1" Margin="12">
 
         <!-- Tab 1：网络连接 -->
         <TabItem Header="网络连接">
@@ -60,13 +66,14 @@
                             <TextBlock Text="选项" FontSize="13" FontWeight="SemiBold" Opacity="0.6"/>
 
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="自动连接" FontSize="13" VerticalAlignment="Center"/>
-                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoConnectEnabled}"/>
-                            </Grid>
-
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="自动验证" FontSize="13" VerticalAlignment="Center"/>
-                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoVerifyEnabled}"/>
+                                <StackPanel Grid.Column="0" Spacing="2">
+                                    <TextBlock Text="断网自动认证" FontSize="13"/>
+                                    <TextBlock Text="检测到未连接时自动重新认证（关闭后仅手动点「立即连接」）"
+                                               FontSize="11" Opacity="0.5" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1"
+                                              IsChecked="{Binding AutoConnectEnabled, Mode=TwoWay}"
+                                              VerticalAlignment="Center"/>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -119,9 +126,14 @@
                                       x:Name="ScheduleEnabledSwitch"/>
                     </Grid>
 
-                    <Grid ColumnDefinitions="*">
-                        <WrapPanel x:Name="ScheduleDaysPanel" Margin="0,4,0,4"/>
-                    </Grid>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="生效日期（可多选；全不选 = 每天）"
+                                   FontSize="13"/>
+                        <WrapPanel x:Name="ScheduleDaysPanel" Margin="0,2,0,2"/>
+                        <TextBlock Text="点击按钮可排除不想播放的星期（如周末）；修改后需点「保存设置」生效"
+                                   FontSize="11" Opacity="0.5"
+                                   TextWrapping="Wrap"/>
+                    </StackPanel>
 
                     <Grid ColumnDefinitions="*,140">
                         <TextBlock Grid.Column="0"
@@ -169,4 +181,5 @@
             </ScrollViewer>
         </TabItem>
     </TabControl>
+    </Grid>
 </UserControl>

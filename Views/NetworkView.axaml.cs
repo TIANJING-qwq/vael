@@ -181,13 +181,24 @@ public partial class NetworkView : UserControl
         if (ScheduleChannelComboBox.SelectedItem is string channel && !string.IsNullOrEmpty(channel))
             cfg.ScheduleChannel = channel;
 
+        // ★ 旧 bug：星期切换按钮的选择从未写回配置（GetDaysMask 定义了没人调用），
+        //   「日期排除」只有按钮、永远"每天"生效。这里补上持久化 + 同步给调度器。
+        cfg.ScheduleDays = GetDaysMask();
+
         // ConfigManager 只写 ScheduleConfig 静态量，这里再同步到调度器实例
         MainWindow.ApplyScheduleConfig();
 
         UpdateScheduleStatus();
 
+        var daysDesc = GetDaysMask() == 0
+            ? "每天"
+            : string.Join('、', Enumerable.Range(0, 7)
+                .Where(i => (GetDaysMask() & (1 << i)) != 0)
+                .OrderBy(i => i == 0 ? 7 : i)
+                .Select(i => "周" + "日一二三四五六"[i]));
+
         var desc = cfg.ScheduleEnabled
-            ? $"已开启，每天 {FormatTime(cfg.ScheduleStartTime)} – {FormatTime(cfg.ScheduleEndTime)} 播放 {cfg.ScheduleChannel}"
+            ? $"已开启，{daysDesc} {FormatTime(cfg.ScheduleStartTime)} – {FormatTime(cfg.ScheduleEndTime)} 播放 {cfg.ScheduleChannel}"
             : "已关闭";
 
         MainWindow.PushToast("定时播放设置", desc);

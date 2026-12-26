@@ -205,6 +205,20 @@ public class ConfigManager
         set { if (_data.AutoCheckUpdate == value) return; _data.AutoCheckUpdate = value; Save(); }
     }
 
+    /// <summary>断网时是否自动重新认证（网络页开关，真正生效）</summary>
+    public bool AutoConnectEnabled
+    {
+        get => _data.AutoConnectEnabled;
+        set { if (_data.AutoConnectEnabled == value) return; _data.AutoConnectEnabled = value; Save(); }
+    }
+
+    /// <summary>小组件材质名（云母 / 亚克力 / 液态玻璃），重启后保留</summary>
+    public string WidgetMaterial
+    {
+        get => string.IsNullOrWhiteSpace(_data.WidgetMaterial) ? "云母" : _data.WidgetMaterial;
+        set { if (_data.WidgetMaterial == value) return; _data.WidgetMaterial = value ?? ""; Save(); }
+    }
+
     // ---------------- ★ 更新：下载方式 / 安装方式 ----------------
     /// <summary>检测到更新后是否自动下载（false = 先弹窗确认）</summary>
     public bool AutoDownloadUpdate
@@ -490,6 +504,8 @@ public class ConfigManager
 
         public int LastVolume { get; set; } = 80;
         public bool AutoCheckUpdate { get; set; } = true;
+        public bool AutoConnectEnabled { get; set; } = true;
+        public string WidgetMaterial { get; set; } = "云母";
 
         // ★ 更新：下载方式 / 安装方式
         public bool AutoDownloadUpdate { get; set; } = true;

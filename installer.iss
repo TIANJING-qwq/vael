@@ -19,8 +19,10 @@ OutputDir=.\publish\installer
 OutputBaseFilename=Vael_Setup_v{#AppVersion}
 SetupIconFile=Assets\app.ico
 ArchitecturesInstallIn64BitMode=x64
-; ★ 主程序单实例互斥体：升级时等旧进程真正退出再替换文件
-AppMutex=Vael_SingleInstance_Mutex
+; 注：曾经加过 AppMutex=Vael_SingleInstance_Mutex 想"等旧进程退出"，实测反效果：
+;   安装器启动时会话检测到互斥体仍存在 → 弹"Vael is currently running" → 静默模式下
+;   默认选 Cancel 直接退出（exit 1），自动更新 100% 失败。已在 UpdateService 里让本进程
+;   启动安装器后 300ms 内退出（早于安装器写文件），不再需要 AppMutex。
 
 [Languages]
 ; 注：CI 的 choco Inno 不带中文语言文件，用自带 Default.isl 保证可编译

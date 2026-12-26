@@ -3,7 +3,12 @@
              x:Class="SBtools.Views.SettingsView">
     <Grid>
     <ScrollViewer x:Name="SettingsScrollViewer">
-        <StackPanel Margin="24" Spacing="20" MaxWidth="700">
+        <StackPanel Margin="24,20,24,24" Spacing="20" MaxWidth="700">
+
+            <StackPanel Spacing="4" Margin="0,0,0,4">
+                <TextBlock Text="设置" FontSize="28" FontWeight="Bold" />
+                <TextBlock Text="所有开关即改即生效，自动保存" FontSize="13" Opacity="0.6" />
+            </StackPanel>
 
             <!-- 网络认证 -->
             <TextBlock Text="网络认证" FontSize="16" FontWeight="SemiBold"/>
