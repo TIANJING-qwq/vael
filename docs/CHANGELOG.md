@@ -16,6 +16,17 @@ Vael（Vael）的版本变更历史。
 
 ---
 
+## [Unreleased]
+
+### 构建 / 发布
+- **Linux / macOS 发布物从 zip 改成安装包**：
+  - Linux：`Vael_linux-x64_v*.deb` —— 安装到 `/usr/lib/vael`、`/usr/bin/vael` 软链、`.desktop` 入口、hicolor 图标；`Depends: dotnet-runtime-8.0, libx11-6, libice6, libsm6, libfontconfig1`
+  - macOS：`Vael_osx-arm64_v*.dmg` / `Vael_osx-x64_v*.dmg` —— 内含 `Vael.app`（Info.plist / AppIcon.icns / 可执行 `SBtools`）+ `Applications` 快捷方式（拖拽安装）；未签名，首次需右键→打开
+  - 打包脚本：`packaging/linux/build-deb.sh`、`packaging/macos/build-dmg.sh`
+  - CI 拆成 `windows` / `linux` / `macos` 三个 job；Windows 仍为 `Vael_Setup_*.exe` + 便携 zip
+
+---
+
 ## [0.10.0] - 2026-12-26
 
 ### 新增 / 改进

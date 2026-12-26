@@ -160,7 +160,11 @@ Turn the switch off (also admin) and everything is restored: proxy config remove
 
 ### Download
 
-Grab the installer (`Vael_Setup_v*.exe`) or the portable ZIP from [GitHub Releases](https://github.com/TIANJING-qwq/Vael/releases/latest).
+Grab the installer for your platform from [GitHub Releases](https://github.com/TIANJING-qwq/Vael/releases/latest):
+
+- **Windows** — `Vael_Setup_v*.exe` (Inno Setup installer) or portable `Vael_win-x64_*.zip`
+- **Linux** — `Vael_linux-x64_*.deb` (`sudo apt install ./Vael_linux-x64_*.deb`; needs `dotnet-runtime-8.0`)
+- **macOS** — `Vael_osx-arm64_*.dmg` / `Vael_osx-x64_*.dmg` (drag `Vael.app` into Applications; unsigned → right-click → Open the first time; needs .NET 8 runtime)
 
 ### Run from source
 
@@ -180,7 +184,7 @@ dotnet publish -c Release -r win-x64 --self-contained true `
   -o ./publish/win-x64
 ```
 
-> Pushing a `v*` tag triggers CI that builds four platform ZIPs plus the Windows installer and publishes the Release (`.github/workflows/release.yml`). See [Contributing](docs/CONTRIBUTING.md) for the release process.
+> Pushing a `v*` tag triggers CI that builds the Windows installer + portable ZIP, the Linux `.deb` package and two macOS `.dmg` images, and publishes the Release (`.github/workflows/release.yml`). See [Contributing](docs/CONTRIBUTING.md) for the release process.
 
 ---
 

@@ -174,7 +174,11 @@ dotnet publish -c Release -r win-x64 --self-contained true `
   -o ./publish/win-x64
 ```
 
-> CI 推送 tag 即自动构建四平台 ZIP + Windows 安装包并发布 Release（`.github/workflows/release.yml`）。
+> CI 推送 tag 即自动构建并发布 Release（`.github/workflows/release.yml`）：
+> - **Windows**：`Vael_Setup_*.exe`（Inno Setup 安装包）+ `Vael_win-x64_*.zip`（便携）
+> - **Linux**：`Vael_linux-x64_*.deb` 安装包（`packaging/linux/build-deb.sh`；含 desktop 入口 / 图标 / 依赖）
+> - **macOS**：`Vael_osx-arm64_*.dmg` / `Vael_osx-x64_*.dmg`（`packaging/macos/build-dmg.sh`；Vael.app 拖到 Applications）
+> - Linux / macOS 为 framework-dependent，需要系统已装 **.NET 8 运行时**；macOS 包未签名，首次需右键 → 打开
 
 ---
 
