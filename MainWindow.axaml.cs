@@ -81,6 +81,9 @@ public partial class MainWindow : Window
         _scheduler = new PlaybackScheduler(OnScheduleStart, OnScheduleStop);
         ApplyScheduleConfig();
 
+        // ★ 若「限制浏览器访问网页」开着：重新开始监视浏览器窗口（防火墙规则本身会持久保留）
+        try { WebBlockService.StartIfEnabled(); } catch { }
+
         // 桌面小组件（延迟到启动动画结束后再显示，避免启动期黑框/无响应）+ 会话恢复
         // ★ 用 DispatcherTimer 而非 Post(Loaded)：静默开机启动时主窗口从不 Show，
         //   Loaded 优先级的队列不会被泵 → 小组件永远不恢复（旧 bug）

@@ -49,8 +49,11 @@ public sealed class ClickSoundService : IDisposable
     private void EnsureInit()
     {
         var fileName = ConfigManager.Instance.ClickSoundFile;
-        var path = Path.Combine(SoundsDir, fileName);
+        EnsureInit(Path.Combine(SoundsDir, fileName), fileName);
+    }
 
+    private void EnsureInit(string path, string fileName)
+    {
         if (!File.Exists(path))
         {
             LogService.Log($"音效文件不存在: {path}", "音效");
@@ -118,6 +121,36 @@ public sealed class ClickSoundService : IDisposable
     }
 
     /// <summary>强制试听（忽略总开关）</summary>
+    /// <summary>播放 Sounds 目录下的指定音频（「插件联动」通知音频用；不受点击音效总开关限制）</summary>
+    public void PlayNamed(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)) return;
+        var path = Path.Combine(SoundsDir, fileName);
+        if (!File.Exists(path))
+        {
+            LogService.Log($"联动音频不存在: {path}", "音效");
+            return;
+        }
+
+        Task.Run(() =>
+        {
+            lock (_playLock)
+            {
+                try
+                {
+                    EnsureInit(path, fileName);
+                    if (_player == null) return;
+                    _player.Stop();
+                    _player.Play();
+                }
+                catch (Exception ex)
+                {
+                    LogService.Log($"播放联动音频失败: {ex.Message}", "音效");
+                }
+            }
+        });
+    }
+
     public void Preview()
     {
         Task.Run(() =>

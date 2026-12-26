@@ -267,82 +267,12 @@ public sealed class LocalIpcServer
         {
             var cfg = ConfigManager.Instance;
 
-            var url = cfg.AutoActionUrl;
-            var count = cfg.AutoActionOpenCount;
-            var intervalMs = cfg.AutoActionOpenIntervalMs;
-            var targetVolume = cfg.AutoActionVolume / 100f;
-            var holdSeconds = cfg.AutoActionVolumeHoldSeconds;
-            var showOverlay = cfg.AutoActionShowOverlay;
-            var overlaySeconds = cfg.AutoActionOverlaySeconds;
+            // ★ 插件联动自动动作：改为播放提醒音频（不再打开浏览器窗口 / 改系统音量 / 显示遮罩）
+            var file = string.IsNullOrWhiteSpace(cfg.AutoActionAudio) ? cfg.ClickSoundFile : cfg.AutoActionAudio;
+            LogService.Log($"执行自动动作：播放音频 [{file}]", "IPC");
 
-            LogService.Log(
-                $"执行自动动作：打开 {count} 个窗口, 音量 {cfg.AutoActionVolume}%, " +
-                $"保持 {holdSeconds}s, 遮罩 {showOverlay}",
-                "IPC");
-
-            // 1. 音量
-            SystemVolume.SetVolume(targetVolume);
-            if (holdSeconds > 0)
-            {
-                SystemVolume.HoldVolumeFor(targetVolume, holdSeconds);
-            }
-
-            // 2. 遮罩（全屏透明 + 右下角倒计时）
-            if (showOverlay)
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    try
-                    {
-                        CloseOverlay();
-                        _overlay = new OverlayWindow(overlaySeconds, "自动动作执行中");
-                        _overlay.Closed += (_, _) => _overlay = null;
-                        _overlay.Show();
-
-                        LogService.Log($"遮罩已显示，持续 {overlaySeconds} 秒", "IPC");
-                    }
-                    catch (Exception ex)
-                    {
-                        LogService.Log($"遮罩显示失败: {ex.Message}", "IPC");
-                    }
-                });
-            }
-
-            // 3. 打开窗口
-            var browserExe = FindBrowserExe();
-            LogService.Log($"使用浏览器: {browserExe ?? "(系统默认)"}", "IPC");
-
-            for (int i = 0; i < count; i++)
-            {
-                try
-                {
-                    if (!string.IsNullOrEmpty(browserExe))
-                    {
-                        Process.Start(new ProcessStartInfo
-                        {
-                            FileName = browserExe,
-                            Arguments = $"--new-window \"{url}\"",
-                            UseShellExecute = false
-                        });
-                    }
-                    else
-                    {
-                        Process.Start(new ProcessStartInfo
-                        {
-                            FileName = url,
-                            UseShellExecute = true
-                        });
-                    }
-                }
-                catch (Exception ex)
-                {
-                    LogService.Log($"打开第 {i + 1} 个窗口失败: {ex.Message}", "IPC");
-                }
-
-                await Task.Delay(intervalMs);
-            }
-
-            LogService.Log($"已打开 {count} 个窗口", "IPC");
+            ClickSoundService.Instance.PlayNamed(file);
+            await Task.Delay(150);
         }
         catch (Exception ex)
         {

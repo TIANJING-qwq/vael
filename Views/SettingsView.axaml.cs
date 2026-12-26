@@ -9,6 +9,7 @@ using SBtools.Services;
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace SBtools.Views;
@@ -88,6 +89,11 @@ public partial class SettingsView : UserControl
             };
         }
 
+        // ★ 自动检测最佳线路
+        var autoLineSwitch = this.FindControl<ToggleSwitch>("UpdateProxyAutoSwitch");
+        if (autoLineSwitch != null) autoLineSwitch.IsChecked = _config.UpdateProxyAuto;
+        UpdateBestLineHint();
+
         // 更新：下载方式 / 安装方式
         var autoDlSwitch = this.FindControl<ToggleSwitch>("AutoDownloadSwitch");
         if (autoDlSwitch != null)
@@ -110,6 +116,19 @@ public partial class SettingsView : UserControl
         var autoActionSwitch = this.FindControl<ToggleSwitch>("AutoActionSwitch");
         if (autoActionSwitch != null)
             autoActionSwitch.IsChecked = _config.AutoActionOnNotify;
+
+        // ★ 插件联动：联动音频文件（Sounds 目录）
+        var actionAudio = this.FindControl<ComboBox>("AutoActionAudioComboBox");
+        if (actionAudio != null)
+        {
+            var sounds = ClickSoundService.GetAvailableSounds();
+            actionAudio.ItemsSource = sounds;
+            var cur = _config.AutoActionAudio;
+            var ai = Array.IndexOf(sounds, cur);
+            if (ai < 0 && sounds.Length > 0) ai = 0;
+            actionAudio.SelectedIndex = ai;
+            if (ai >= 0 && string.IsNullOrEmpty(cur)) _config.AutoActionAudio = sounds[ai];
+        }
 
         var urlBox = this.FindControl<TextBox>("AutoActionUrlBox");
         if (urlBox != null) urlBox.Text = _config.AutoActionUrl;
@@ -184,6 +203,11 @@ public partial class SettingsView : UserControl
         var protectSwitch = this.FindControl<ToggleSwitch>("ProtectSettingsSwitch");
         if (protectSwitch != null)
             protectSwitch.IsChecked = _config.ProtectSettingsEnabled;
+
+        // ★ 限制浏览器访问网页
+        var blockSwitch = this.FindControl<ToggleSwitch>("BrowserBlockSwitch");
+        if (blockSwitch != null) blockSwitch.IsChecked = _config.BrowserBlockEnabled;
+        UpdateBrowserBlockStatus();
 
         _isInitializing = false;
 
@@ -639,6 +663,72 @@ public partial class SettingsView : UserControl
     }
 
     // ============================================================
+    // ★ 更新：自动检测最佳线路
+    // ============================================================
+    private void UpdateProxyAutoSwitch_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (_isInitializing) return;
+        var sw = this.FindControl<ToggleSwitch>("UpdateProxyAutoSwitch");
+        if (sw == null) return;
+        _config.UpdateProxyAuto = sw.IsChecked == true;
+        UpdateBestLineHint();
+        MainWindow.PushToast("更新线路",
+            _config.UpdateProxyAuto ? "已开启：更新前自动检测最佳线路" : "已关闭：使用手动选择的线路");
+    }
+
+    private void UpdateBestLineHint()
+    {
+        try
+        {
+            var t = this.FindControl<TextBlock>("BestLineStatusText");
+            if (t == null) return;
+            if (_config.UpdateProxyAuto)
+            {
+                var name = UpdateService.Instance.BestLineName;
+                t.Text = string.IsNullOrEmpty(name)
+                    ? "更新前会自动测速并选最快线路；点右侧可立即检测"
+                    : $"上次检测最佳：{name}";
+            }
+            else t.Text = "已关闭自动检测，将使用上方手动选择的线路";
+        }
+        catch { }
+    }
+
+    private async void DetectBestLineButton_Click(object? sender, RoutedEventArgs e)
+    {
+        var btn = sender as Button;
+        var t = this.FindControl<TextBlock>("BestLineStatusText");
+        if (btn != null) btn.IsEnabled = false;
+        try
+        {
+            if (t != null) t.Text = "正在检测各线路延迟…";
+            var results = await UpdateService.Instance.DetectBestLineAsync();
+            if (results.Count == 0) { if (t != null) t.Text = "检测失败：没有线路结果"; return; }
+
+            var best = results.Where(r => r.Ms >= 0).OrderBy(r => r.Ms).FirstOrDefault();
+            var summary = string.Join("  ·  ", results.Select(r => $"{r.Name} {(r.Ms >= 0 ? r.Ms + "ms" : "失败")}"));
+
+            if (best.Name != null)
+            {
+                // 把最佳线路写入手动线路设置并同步下拉框
+                var idx = Array.FindIndex(UpdateService.LineCandidates, c => c.Prefix == best.Prefix);
+                var combo = this.FindControl<ComboBox>("UpdateProxyComboBox");
+                if (combo != null) combo.SelectedIndex = idx >= 0 ? idx : 0;
+                _config.UpdateProxy = best.Prefix;
+
+                if (t != null) t.Text = $"最佳线路：{best.Name}（{best.Ms} ms） · {summary}";
+                MainWindow.PushToast("更新线路", $"已选择最佳线路：{best.Name}（{best.Ms} ms）");
+            }
+            else if (t != null) t.Text = $"全部线路均失败：{summary}";
+        }
+        catch (Exception ex)
+        {
+            if (t != null) t.Text = $"检测失败：{ex.Message}";
+        }
+        finally { if (btn != null) btn.IsEnabled = true; }
+    }
+
+    // ============================================================
     // 更新：下载方式 / 安装方式
     // ============================================================
     private void AutoDownloadSwitch_Changed(object? sender, RoutedEventArgs e)
@@ -681,6 +771,29 @@ public partial class SettingsView : UserControl
         if (_isInitializing) return;
         var sw = this.FindControl<ToggleSwitch>("AutoActionSwitch");
         _config.AutoActionOnNotify = sw?.IsChecked == true;
+        MainWindow.PushToast("插件联动",
+            _config.AutoActionOnNotify ? "已开启：收到插件通知时播放提醒音频" : "已关闭");
+    }
+
+    /// <summary>插件联动音频选择</summary>
+    private void AutoActionAudioComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing) return;
+        if (sender is ComboBox { SelectedItem: string fileName } && !string.IsNullOrEmpty(fileName))
+            _config.AutoActionAudio = fileName;
+    }
+
+    private void AutoActionAudioPreview_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var combo = this.FindControl<ComboBox>("AutoActionAudioComboBox");
+            var fileName = combo?.SelectedItem as string ?? _config.AutoActionAudio;
+            if (string.IsNullOrEmpty(fileName)) fileName = _config.ClickSoundFile;
+            ClickSoundService.Instance.PlayNamed(fileName);
+            MainWindow.PushToast("试听", $"正在播放：{fileName}");
+        }
+        catch (Exception ex) { MainWindow.PushToast("试听失败", ex.Message); }
     }
 
     private void AutoActionUrlBox_LostFocus(object? sender, RoutedEventArgs e)
@@ -1036,6 +1149,67 @@ public partial class SettingsView : UserControl
         _config.ProtectSettingsEnabled = want;
         MainWindow.PushToast("更改设置需安全码",
             want ? "已开启，下次进入设置页需验证" : "已关闭");
+    }
+
+    // ============================================================
+    // ★ 限制浏览器访问网页
+    // ============================================================
+    private void UpdateBrowserBlockStatus()
+    {
+        try
+        {
+            var t = this.FindControl<TextBlock>("BrowserBlockStatusText");
+            if (t == null) return;
+            t.Text = _config.BrowserBlockEnabled
+                ? (WebBlockService.IsAdmin() ? "已开启：浏览器联网已被防火墙拦截" : "已开启：防火墙规则生效中（当前非管理员）")
+                : "未开启";
+        }
+        catch { }
+    }
+
+    private async void BrowserBlockSwitch_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (_isInitializing) return;
+        var sw = this.FindControl<ToggleSwitch>("BrowserBlockSwitch");
+        if (sw == null) return;
+        bool want = sw.IsChecked == true;
+        sw.IsEnabled = false;
+        try
+        {
+            if (want)
+            {
+                var (ok, msg) = await WebBlockService.EnableAsync();
+                if (!ok)
+                {
+                    _isInitializing = true; sw.IsChecked = false; _isInitializing = false;
+                    MainWindow.PushToast("限制浏览器", msg, 6);
+                    return;
+                }
+                _config.BrowserBlockEnabled = true;
+                MainWindow.PushToast("限制浏览器", msg, 5);
+            }
+            else
+            {
+                await WebBlockService.DisableAsync();
+                _config.BrowserBlockEnabled = false;
+                MainWindow.PushToast("限制浏览器", "已关闭：浏览器恢复正常访问", 4);
+            }
+        }
+        catch (Exception ex)
+        {
+            MainWindow.PushToast("限制浏览器", $"操作失败：{ex.Message}", 5);
+            _isInitializing = true; sw.IsChecked = _config.BrowserBlockEnabled; _isInitializing = false;
+        }
+        finally
+        {
+            sw.IsEnabled = true;
+            UpdateBrowserBlockStatus();
+        }
+    }
+
+    private void BrowserBlockPreview_Click(object? sender, RoutedEventArgs e)
+    {
+        WebBlockService.Preview();
     }
 
     private async void SaveQuitPassword_Click(object? sender, RoutedEventArgs e)

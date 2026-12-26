@@ -205,6 +205,112 @@ public sealed class UpdateService
         return result;
     }
 
+    // ============================================================
+    // ★ 更新线路：自动检测最佳线路（直连 / 各 gh-proxy 镜像）
+    // ============================================================
+    public static readonly (string Name, string Prefix)[] LineCandidates =
+    {
+        ("直连", ""),
+        ("gh-proxy.com", "https://gh-proxy.com/"),
+        ("gh-proxy.org", "https://gh-proxy.org/"),
+        ("v4.gh-proxy.org", "https://v4.gh-proxy.org/"),
+        ("v6.gh-proxy.org", "https://v6.gh-proxy.org/"),
+    };
+
+    /// <summary>最近一次线路检测结果（Ms = -1 表示失败）</summary>
+    public System.Collections.Generic.List<(string Name, string Prefix, int Ms)> LastLineResults { get; private set; } = new();
+
+    /// <summary>最近一次检测出的最佳线路名</summary>
+    public string? BestLineName { get; private set; }
+
+    /// <summary>
+    /// 并行探测各线路到最新 Release 安装包的响应延迟（Range 小请求，只看响应头），返回全部结果。
+    /// 结果按传入顺序（直连、各镜像），失败为 -1。
+    /// </summary>
+    public async Task<System.Collections.Generic.List<(string Name, string Prefix, int Ms)>> DetectBestLineAsync()
+    {
+        string? assetUrl = null;
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Vael-Updater");
+            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            var json = await http.GetStringAsync(
+                $"https://api.github.com/repos/{GithubOwner}/{GithubRepo}/releases/latest");
+            var rel = Newtonsoft.Json.Linq.JObject.Parse(json);
+            foreach (var a in (Newtonsoft.Json.Linq.JArray?)rel["assets"] ?? new Newtonsoft.Json.Linq.JArray())
+            {
+                var an = (string?)a["name"] ?? "";
+                if (an.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                    an.Contains("Setup", StringComparison.OrdinalIgnoreCase))
+                {
+                    assetUrl = (string?)a["browser_download_url"];
+                    break;
+                }
+            }
+        }
+        catch (Exception ex) { LogService.Log($"检测线路：获取测试资源失败: {ex.Message}", "更新"); }
+
+        // 测试地址：优先最新安装包（找不到则退回 releases 页面）
+        var baseUrl = assetUrl ?? $"https://github.com/{GithubOwner}/{GithubRepo}/releases/latest";
+
+        var tasks = LineCandidates.Select(async c =>
+        {
+            var sw = Stopwatch.StartNew();
+            int ms = -1;
+            try
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("Vael-Updater");
+                using var req = new HttpRequestMessage(HttpMethod.Get, c.Prefix + baseUrl);
+                req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 1023);
+                using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+                if (resp.IsSuccessStatusCode || (int)resp.StatusCode == 206)
+                    ms = (int)sw.ElapsedMilliseconds;
+            }
+            catch { }
+            return (c.Name, c.Prefix, ms);
+        }).ToList();
+
+        var arr = await Task.WhenAll(tasks);
+        LastLineResults = arr.Select(t => (t.Name, t.Prefix, t.ms)).ToList();
+
+        var best = LastLineResults.Where(r => r.Ms >= 0).OrderBy(r => r.Ms).FirstOrDefault();
+        if (best.Name != null)
+        {
+            BestLineName = best.Name;
+            LogService.Log($"线路检测完成：最佳 {best.Name}（{best.Ms} ms）；" +
+                string.Join(" | ", LastLineResults.Select(r => $"{r.Name}:{(r.Ms >= 0 ? r.Ms + "ms" : "失败")}")), "更新");
+        }
+        else
+        {
+            BestLineName = null;
+            LogService.Log("线路检测：全部线路均失败", "更新");
+        }
+        return LastLineResults;
+    }
+
+    /// <summary>更新下载前决定用哪个线路前缀：开启「自动检测最佳线路」时先测速，取最快</summary>
+    private async Task<string> ResolveProxyPrefixAsync()
+    {
+        try
+        {
+            if (ConfigManager.Instance.UpdateProxyAuto)
+            {
+                var res = await DetectBestLineAsync();
+                var best = res.Where(r => r.Ms >= 0).OrderBy(r => r.Ms).FirstOrDefault();
+                if (best.Name != null)
+                {
+                    LogService.Log($"自动选择最佳线路: {best.Name}（{best.Ms} ms）", "更新");
+                    return best.Prefix;
+                }
+                LogService.Log("自动线路检测全部失败，回退到当前设置的手动线路", "更新");
+            }
+        }
+        catch (Exception ex) { LogService.Log($"自动选择线路异常: {ex.Message}", "更新"); }
+        return ConfigManager.Instance.UpdateProxy ?? "";
+    }
+
     /// <summary>安装器命令行：静默级别 + 就地覆盖当前程序目录（便携版关键）+ 安装日志</summary>
     private static string BuildSetupArgs(bool silentInstall)
     {
@@ -327,7 +433,7 @@ public sealed class UpdateService
             var setupPath = Path.Combine(ConfigManager.AppDataDir, "updates", assetName ?? "Vael_Setup.exe");
             try { Directory.CreateDirectory(Path.GetDirectoryName(setupPath)!); } catch { }
             try { File.Delete(setupPath); } catch { }
-            await DownloadFileAsync((ConfigManager.Instance.UpdateProxy ?? "") + dl,
+            await DownloadFileAsync(await ResolveProxyPrefixAsync() + dl,
                 setupPath, CancellationToken.None);
 
             var len = 0L;
@@ -399,8 +505,9 @@ public sealed class UpdateService
                     try { Directory.CreateDirectory(Path.GetDirectoryName(setupPath)!); } catch { }
                     try { File.Delete(setupPath); } catch { }
 
+                    var linePrefix = await ResolveProxyPrefixAsync();
                     await DownloadFileAsync(
-                        (ConfigManager.Instance.UpdateProxy ?? "") + setup.BrowserDownloadUrl,
+                        linePrefix + setup.BrowserDownloadUrl,
                         setupPath, token);
 
                     // ★ 完整性校验：远端返回 HTML/0 字节时绝不能当安装包执行

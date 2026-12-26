@@ -330,6 +330,27 @@ public class ConfigManager
         }
     }
 
+    /// <summary>更新前自动检测各线路延迟，选择最快的一条（默认开启）</summary>
+    public bool UpdateProxyAuto
+    {
+        get => _data.UpdateProxyAuto;
+        set { if (_data.UpdateProxyAuto == value) return; _data.UpdateProxyAuto = value; Save(); }
+    }
+
+    /// <summary>插件联动通知后播放的音频文件名（Sounds 目录；空则用点击音效文件）</summary>
+    public string AutoActionAudio
+    {
+        get => _data.AutoActionAudio ?? "";
+        set { value ??= ""; if (_data.AutoActionAudio == value) return; _data.AutoActionAudio = value; Save(); }
+    }
+
+    /// <summary>限制所有浏览器访问网页（防火墙拦截浏览器 + 拦截提示窗）</summary>
+    public bool BrowserBlockEnabled
+    {
+        get => _data.BrowserBlockEnabled;
+        set { if (_data.BrowserBlockEnabled == value) return; _data.BrowserBlockEnabled = value; Save(); }
+    }
+
     // ---------------- IPC 自动动作 ----------------
     public bool AutoActionOnNotify
     {
@@ -514,6 +535,9 @@ public class ConfigManager
 
         // ★ 更新代理
         public string UpdateProxy { get; set; } = "";
+        public bool UpdateProxyAuto { get; set; } = true;
+        public string AutoActionAudio { get; set; } = "";
+        public bool BrowserBlockEnabled { get; set; } = false;
 
         public bool AutoActionOnNotify { get; set; } = true;
         public string AutoActionUrl { get; set; } = "https://www.bilibili.com/video/BV1sL6HYCEFJ/";

@@ -235,6 +235,25 @@
                         </Border>
 
                         <Border Classes="setRow">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Classes="setTitle" Text="自动检测最佳线路" />
+                                        <TextBlock Classes="setDesc" Text="更新前自动测速（直连 + 各 gh-proxy 镜像），选延迟最低的一条下载" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" x:Name="UpdateProxyAutoSwitch" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                  IsCheckedChanged="UpdateProxyAutoSwitch_Changed" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0" x:Name="BestLineStatusText" Classes="setDesc" Text="" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Button Grid.Column="1" x:Name="DetectBestLineButton" Content="检测最佳线路"
+                                            Padding="12,5" FontSize="12" CornerRadius="6" Margin="12,0,0,0"
+                                            Click="DetectBestLineButton_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="setRow">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                                     <TextBlock Classes="setTitle" Text="自动下载更新" />
@@ -300,8 +319,8 @@
                         <Border Classes="setRow">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Classes="setTitle" Text="收到插件通知时执行自动动作" />
-                                    <TextBlock Classes="setDesc" Text="打开多个浏览器窗口 + 音量保持" />
+                                    <TextBlock Classes="setTitle" Text="收到插件通知时播放音频" />
+                                    <TextBlock Classes="setDesc" Text="收到插件通知时播放下面选择的提醒音频（不再打开浏览器窗口）" />
                                 </StackPanel>
                                 <ToggleSwitch Grid.Column="1" x:Name="AutoActionSwitch"
                                               VerticalAlignment="Center" Margin="12,0,0,0"
@@ -312,84 +331,15 @@
                         <Border Classes="setRow">
                             <StackPanel Spacing="8">
                                 <StackPanel Spacing="2">
-                                    <TextBlock Classes="setTitle" Text="自动打开的 URL" />
-                                    <TextBlock Classes="setDesc" Text="收到插件通知时自动打开的网页" />
+                                    <TextBlock Classes="setTitle" Text="联动音频文件" />
+                                    <TextBlock Classes="setDesc" Text="从程序目录 Sounds\ 读取 .wav；没有可选文件时把 wav 放进去，到「音效」页点刷新" />
                                 </StackPanel>
-                                <TextBox x:Name="AutoActionUrlBox" Watermark="https://..."
-                                         LostFocus="AutoActionUrlBox_LostFocus" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <ComboBox x:Name="AutoActionAudioComboBox" Width="260"
+                                              SelectionChanged="AutoActionAudioComboBox_SelectionChanged" />
+                                    <Button Content="试听" Padding="12,6" Click="AutoActionAudioPreview_Click" />
+                                </StackPanel>
                             </StackPanel>
-                        </Border>
-
-                        <Border Classes="setRow">
-                            <Grid ColumnDefinitions="*,140">
-                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Classes="setTitle" Text="打开窗口数量" />
-                                    <TextBlock Classes="setDesc" Text="自动动作打开的窗口个数" />
-                                </StackPanel>
-                                <NumericUpDown Grid.Column="1" x:Name="AutoActionCountBox"
-                                               Minimum="1" Maximum="50" Increment="1" FormatString="0"
-                                               ValueChanged="AutoActionCountBox_ValueChanged" />
-                            </Grid>
-                        </Border>
-
-                        <Border Classes="setRow">
-                            <Grid ColumnDefinitions="*,140">
-                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Classes="setTitle" Text="打开间隔（毫秒）" />
-                                    <TextBlock Classes="setDesc" Text="每个窗口之间的等待时间" />
-                                </StackPanel>
-                                <NumericUpDown Grid.Column="1" x:Name="AutoActionIntervalBox"
-                                               Minimum="100" Maximum="3000" Increment="50" FormatString="0"
-                                               ValueChanged="AutoActionIntervalBox_ValueChanged" />
-                            </Grid>
-                        </Border>
-
-                        <Border Classes="setRow">
-                            <Grid ColumnDefinitions="*,140">
-                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Classes="setTitle" Text="目标音量（0-100）" />
-                                    <TextBlock Classes="setDesc" Text="自动动作期间把系统音量调到该值" />
-                                </StackPanel>
-                                <NumericUpDown Grid.Column="1" x:Name="AutoActionVolumeBox"
-                                               Minimum="0" Maximum="100" Increment="5" FormatString="0"
-                                               ValueChanged="AutoActionVolumeBox_ValueChanged" />
-                            </Grid>
-                        </Border>
-
-                        <Border Classes="setRow">
-                            <Grid ColumnDefinitions="*,140">
-                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Classes="setTitle" Text="音量保持时间（秒）" />
-                                    <TextBlock Classes="setDesc" Text="保持目标音量多久后恢复" />
-                                </StackPanel>
-                                <NumericUpDown Grid.Column="1" x:Name="AutoActionHoldBox"
-                                               Minimum="0" Maximum="600" Increment="5" FormatString="0"
-                                               ValueChanged="AutoActionHoldBox_ValueChanged" />
-                            </Grid>
-                        </Border>
-
-                        <Border Classes="setRow">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Classes="setTitle" Text="显示置顶遮罩" />
-                                    <TextBlock Classes="setDesc" Text="执行时右上角遮罩挡住关闭按钮" />
-                                </StackPanel>
-                                <ToggleSwitch Grid.Column="1" x:Name="OverlaySwitch"
-                                              VerticalAlignment="Center" Margin="12,0,0,0"
-                                              IsCheckedChanged="OverlaySwitch_Changed" />
-                            </Grid>
-                        </Border>
-
-                        <Border Classes="setRow">
-                            <Grid ColumnDefinitions="*,140">
-                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Classes="setTitle" Text="遮罩显示时间（秒）" />
-                                    <TextBlock Classes="setDesc" Text="置顶遮罩持续显示的时间" />
-                                </StackPanel>
-                                <NumericUpDown Grid.Column="1" x:Name="OverlaySecondsBox"
-                                               Minimum="1" Maximum="300" Increment="1" FormatString="0"
-                                               ValueChanged="OverlaySecondsBox_ValueChanged" />
-                            </Grid>
                         </Border>
 
                         <Border Classes="setRow">
@@ -472,6 +422,25 @@
                                               VerticalAlignment="Center" Margin="12,0,0,0"
                                               IsCheckedChanged="ProtectSettingsSwitch_Changed" />
                             </Grid>
+                        </Border>
+
+                        <!-- ★ 限制浏览器访问网页 -->
+                        <Border Classes="setRow">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Classes="setTitle" Text="限制浏览器访问网页" />
+                                        <TextBlock Classes="setDesc" Text="阻止所有浏览器联网（微信等其它程序不受影响），打开浏览器时显示拦截提示页。需要管理员权限。" />
+                                        <TextBlock x:Name="BrowserBlockStatusText" Classes="setDesc" Text="" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" x:Name="BrowserBlockSwitch"
+                                                  VerticalAlignment="Center" Margin="12,0,0,0"
+                                                  IsCheckedChanged="BrowserBlockSwitch_Changed" />
+                                </Grid>
+                                <Button HorizontalAlignment="Right" Content="预览拦截页"
+                                        Padding="12,5" FontSize="12" CornerRadius="6"
+                                        Click="BrowserBlockPreview_Click" />
+                            </StackPanel>
                         </Border>
 
                     </StackPanel>
