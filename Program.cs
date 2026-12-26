@@ -33,6 +33,13 @@ class Program
         LogInfo($"=== 程序启动，参数: {string.Join(" ", args)} ===");
         LogInfo($"版本: {typeof(Program).Assembly.GetName().Version}");
 
+        // ★ 网页限制后台守护：不进入 Avalonia、不抢单实例 Mutex；主程序退出后继续提供拦截页
+        if (args.Any(a => a.Equals("--webblock-helper", StringComparison.OrdinalIgnoreCase)))
+        {
+            WebBlockService.RunHelperMode();
+            return;
+        }
+
         bool isAnotherInstanceActive = CheckExistingInstance();
 
         if (isAnotherInstanceActive)

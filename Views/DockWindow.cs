@@ -116,8 +116,10 @@ public class DockWindow : Window
         {
             if (!OperatingSystem.IsWindows() || !File.Exists(exePath)) return null;
             Directory.CreateDirectory(IconCacheDir);
-            var cache = IOPath.Combine(IconCacheDir,
-                (Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(exePath.ToLowerInvariant())) + ".png")[..24]);
+            // 旧 key 是路径 hex 截 24 字符（= 前 12 字节）→ c:\windows\s... 的 notepad / calc 撞同一缓存！
+            var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(exePath.ToLowerInvariant())))[..32];
+            var cache = IOPath.Combine(IconCacheDir, key + "-jumbo.png"); // -jumbo：256px 新缓存（旧 32px 缓存弃用）
             if (File.Exists(cache)) return new Bitmap(cache);
 
             using (var big = ExtractJumboIcon(exePath))
@@ -158,8 +160,8 @@ public class DockWindow : Window
     private const double MagnifyRange = 120; // raised-cosine 衰减半径
     private const double Gap = 4;
     private const double PadX = 14;
-    private const double CanvasH = 92;
-    private const double BottomY = 86;       // 图标底边（画布坐标）
+    private const double CanvasH = 92;       // 初始高度（随后按内容动态收缩：maxCur + 12）
+    private double _bottomY = 86;            // 图标底边（画布坐标，随高度变化）
 
     private sealed class Tile
     {
@@ -180,7 +182,9 @@ public class DockWindow : Window
     // 光标相对「锚定中心（DIP）」的 X 偏移 —— 不随窗口宽度变化，避免居中重排→光标坐标变化→再重排 的反馈抖动
     private double _relCursorX = double.NaN;
     private double? _anchorCenterX;
+    private double? _anchorBottomY;
     private double AnchorCenter => _anchorCenterX ?? (Position.X / (RenderScaling <= 0 ? 1 : RenderScaling) + Width / 2.0);
+    private double AnchorBottom => _anchorBottomY ?? (Position.Y / (RenderScaling <= 0 ? 1 : RenderScaling) + Height);
 
     public DockWindow()
     {
@@ -233,6 +237,7 @@ public class DockWindow : Window
             {
                 var sc = RenderScaling <= 0 ? 1 : RenderScaling;
                 _anchorCenterX = Position.X / sc + Width / 2.0;
+                _anchorBottomY = Position.Y / sc + Height;
             }
             catch { }
         };
@@ -242,6 +247,7 @@ public class DockWindow : Window
             _state.Opened = true; SaveState();
             var sc0 = RenderScaling <= 0 ? 1 : RenderScaling;
             _anchorCenterX = Position.X / sc0 + Width / 2.0;
+            _anchorBottomY = Position.Y / sc0 + Height;
             ApplyLayout(force: true);
         };
 
@@ -320,7 +326,10 @@ public class DockWindow : Window
             var icon = LoadAppIcon(app.Path);
             var host = new Border { Margin = new Thickness(3), Background = Brushes.Transparent };
             if (icon != null)
+            {
                 host.Background = new ImageBrush(icon) { Stretch = Stretch.Uniform };
+                try { RenderOptions.SetBitmapInterpolationMode(host, BitmapInterpolationMode.HighQuality); } catch { }
+            }
             grid.Children.Add(host);
 
             var fallback = new TextBlock
@@ -400,7 +409,11 @@ public class DockWindow : Window
             {
                 var scale = RenderScaling <= 0 ? 1 : RenderScaling;
                 double rel = cp.X / scale - AnchorCenter;
-                _relCursorX = Math.Abs(rel) > 340 ? double.NaN : rel;
+                // ★ 同时检查 Y：光标不在 Dock 这一条上（例如屏幕上方）时不该放大
+                double cy = cp.Y / scale;
+                double top = Position.Y / scale;
+                bool inY = cy >= top - 12 && cy <= top + Height + 12;
+                _relCursorX = (inY && Math.Abs(rel) <= 340) ? rel : double.NaN;
             }
             ApplyLayout(force: false);
         }
@@ -451,14 +464,23 @@ public class DockWindow : Window
 
         if (!changed) return;
 
-        // 3) 窗口宽度跟随（居中锚定）
+        // 3) 窗口尺寸跟随：宽度居中锚定；高度 = 最大图标 + 12（没有悬停时贴合图标，不再留一块空背景），底边锚定
+        double maxCur = 0;
+        foreach (var t in _tiles) maxCur = Math.Max(maxCur, t.CurSize);
         double newW = total + PadX * 2;
-        if (Math.Abs(Width - newW) > 0.4)
+        double newH = maxCur + 12;
+        var sc = RenderScaling <= 0 ? 1 : RenderScaling;
+        if (Math.Abs(Width - newW) > 0.4 || Math.Abs(Height - newH) > 0.4)
         {
-            var scale = RenderScaling <= 0 ? 1 : RenderScaling;
             double cx = AnchorCenter;
+            double cb = AnchorBottom;
             Width = newW;
-            Position = new PixelPoint((int)Math.Round((cx - newW / 2.0) * scale), Position.Y);
+            Height = newH;
+            _canvas.Height = newH;
+            _bottomY = newH - 6;
+            Position = new PixelPoint(
+                (int)Math.Round((cx - newW / 2.0) * sc),
+                (int)Math.Round((cb - newH) * sc));
         }
         _canvas.Width = total;
 
@@ -473,7 +495,7 @@ public class DockWindow : Window
             if (age >= 0 && age < 420) bounce = -Math.Sin(age / 420.0 * Math.PI) * 16;
 
             Canvas.SetLeft(t.Root, x);
-            Canvas.SetTop(t.Root, BottomY - s + bounce);
+            Canvas.SetTop(t.Root, _bottomY - s + bounce);
             t.Root.Width = s;
             t.Root.Height = s;
             x += s + Gap;

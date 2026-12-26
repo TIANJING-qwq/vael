@@ -29,6 +29,9 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <!-- 网页拦截页图片：额外嵌入为普通资源，供 webblock-helper 后台守护进程（无 Avalonia 环境）读取 -->
+    <EmbeddedResource Include="Assets\webblock-left.png" LogicalName="webblock-left.png" />
+    <EmbeddedResource Include="Assets\webblock-title.jpg" LogicalName="webblock-title.jpg" />
   </ItemGroup>
 
   <ItemGroup>

@@ -77,7 +77,9 @@ public static class WebBlockService
             ApplyChromiumProxy();
             ApplyFirefoxProxy();
 
-            LogService.Log($"网页限制已开启：本地拦截服务 127.0.0.1:{ProxyPort}，已为浏览器配置代理", LogTag);
+            EnsureHelper(); // ★ 起一个后台守护进程：主程序退出后仍然提供拦截页（否则浏览器只会看到"代理服务器"报错）
+
+            LogService.Log($"网页限制已开启：本地拦截服务 127.0.0.1:{ProxyPort}，已为浏览器配置代理（含后台守护）", LogTag);
             return (true, "已开启：浏览器访问网页会跳转到拦截页（微信等不受影响）");
         }
         catch (Exception ex)
@@ -113,6 +115,7 @@ public static class WebBlockService
         {
             if (!ConfigManager.Instance.BrowserBlockEnabled) return;
             EnsureServer();
+            EnsureHelper();
             if (IsAdmin())
             {
                 try { InstallRootCert(GetRootCert(), out _); } catch { }
@@ -135,6 +138,90 @@ public static class WebBlockService
         }
         catch (Exception ex) { LogService.Log($"预览拦截页失败: {ex.Message}", LogTag); }
     }
+
+    // ============================================================
+    // 后台守护进程（主程序退出后继续提供拦截页）
+    // ============================================================
+    /// <summary>启动同一个 exe/dll 的 --webblock-helper 模式；内部有单实例 Mutex，重复调用无副作用</summary>
+    public static void EnsureHelper()
+    {
+        try
+        {
+            var exe = Environment.ProcessPath ?? "";
+            if (string.IsNullOrEmpty(exe)) return;
+            var dll = typeof(WebBlockService).Assembly.Location;
+            var psi = new ProcessStartInfo
+            {
+                FileName = exe,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = Path.GetDirectoryName(dll) ?? AppContext.BaseDirectory,
+            };
+            if (exe.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase) || exe.EndsWith("dotnet", StringComparison.OrdinalIgnoreCase))
+                psi.Arguments = $"\"{dll}\" --webblock-helper";
+            else
+                psi.Arguments = "--webblock-helper";
+            Process.Start(psi);
+            LogService.Log("网页限制后台守护进程已拉起", LogTag);
+        }
+        catch (Exception ex) { LogService.Log($"启动网页限制后台守护失败: {ex.Message}", LogTag); }
+    }
+
+    /// <summary>后台守护模式：主程序在听 → 等它退出；端口空了 → 自己监听；配置关了 → 退出</summary>
+    public static void RunHelperMode()
+    {
+        using var mtx = new Mutex(true, "Vael_WebBlockHelper_Mutex", out bool created);
+        if (!created) return;
+
+        LogService.Log("网页限制后台守护已启动", LogTag);
+        bool serving = false;
+        try
+        {
+            while (IsBlockEnabledOnDisk())
+            {
+                if (!serving)
+                {
+                    bool busy;
+                    try
+                    {
+                        using var c = new System.Net.Sockets.TcpClient();
+                        busy = c.ConnectAsync("127.0.0.1", ProxyPort).Wait(200);
+                    }
+                    catch { busy = false; }
+
+                    if (!busy)
+                    {
+                        try { EnsureServer(); serving = true; LogService.Log("网页限制后台守护已接管监听 127.0.0.1:" + ProxyPort, LogTag); }
+                        catch { }
+                    }
+                }
+                Thread.Sleep(500);
+            }
+        }
+        catch (Exception ex) { LogService.Log($"网页限制后台守护异常: {ex.Message}", LogTag); }
+        finally
+        {
+            if (serving) StopServer();
+            LogService.Log("网页限制后台守护已退出", LogTag);
+        }
+    }
+
+    /// <summary>从磁盘直接读配置（守护进程里 ConfigManager 是启动时快照，不会随主程序改动刷新）</summary>
+    private static bool IsBlockEnabledOnDisk()
+    {
+        try
+        {
+            var p = Path.Combine(ConfigManager.AppDataDir, "config.json");
+            if (!File.Exists(p)) return false;
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(p));
+            if (doc.RootElement.TryGetProperty("BrowserBlockEnabled", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.True) return true;
+            return false;
+        }
+        catch { return false; }
+    }
+
+    public static void StartServerForHelper() => EnsureServer();
+    public static void StopServerForHelper() => StopServer();
 
     // ============================================================
     // 本地拦截服务（HTTP + HTTPS MITM）
@@ -171,7 +258,21 @@ public static class WebBlockService
             s.CopyTo(ms);
             return ms.ToArray();
         }
-        catch { return null; }
+        catch { }
+        // 无 Avalonia 的守护进程里 AssetLoader 不可用 → 读 EmbeddedResource 兜底
+        try
+        {
+            var name = uri[(uri.LastIndexOf('/') + 1)..];
+            using var s = typeof(WebBlockService).Assembly.GetManifestResourceStream(name);
+            if (s != null)
+            {
+                using var ms = new MemoryStream();
+                s.CopyTo(ms);
+                return ms.ToArray();
+            }
+        }
+        catch { }
+        return null;
     }
 
     private static async Task AcceptLoopAsync()
