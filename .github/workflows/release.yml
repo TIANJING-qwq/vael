@@ -68,6 +68,8 @@ jobs:
       - name: Build .deb installer
         run: |
           VER="${{ github.ref_name }}"; VER="${VER#v}"
+          # workflow_dispatch 试跑时 ref_name 是分支名（如 main）→ 给个数字版本兜底（真 tag 不会走到）
+          if ! [[ "$VER" =~ ^[0-9] ]]; then VER="0.0.0"; fi
           chmod +x packaging/linux/build-deb.sh
           packaging/linux/build-deb.sh publish/linux-x64 "$VER" .
           ls -lh *.deb
@@ -97,6 +99,7 @@ jobs:
       - name: Build .dmg installers
         run: |
           VER="${{ github.ref_name }}"; VER="${VER#v}"
+          if ! [[ "$VER" =~ ^[0-9] ]]; then VER="0.0.0"; fi
           chmod +x packaging/macos/build-dmg.sh
           packaging/macos/build-dmg.sh publish/osx-arm64 arm64 "$VER" .
           packaging/macos/build-dmg.sh publish/osx-x64 x64 "$VER" .
