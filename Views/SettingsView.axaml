@@ -430,7 +430,7 @@
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                                         <TextBlock Classes="setTitle" Text="限制浏览器访问网页" />
-                                        <TextBlock Classes="setDesc" Text="阻止所有浏览器联网（微信等其它程序不受影响），打开浏览器时显示拦截提示页。需要管理员权限。" />
+                                        <TextBlock Classes="setDesc" Text="开启后，浏览器打开任何网页都会跳转到拦截页（只给浏览器配代理，微信等其它程序不受影响）。需要管理员权限；改完需重开浏览器。" />
                                         <TextBlock x:Name="BrowserBlockStatusText" Classes="setDesc" Text="" />
                                     </StackPanel>
                                     <ToggleSwitch Grid.Column="1" x:Name="BrowserBlockSwitch"
