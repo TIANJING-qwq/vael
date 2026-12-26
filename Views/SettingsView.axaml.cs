@@ -706,8 +706,8 @@ public partial class SettingsView : UserControl
             {
                 var name = UpdateService.Instance.BestLineName;
                 t.Text = string.IsNullOrEmpty(name)
-                    ? "更新前会自动测速并选最快线路；点右侧可立即检测"
-                    : $"上次检测最佳：{name}";
+                    ? "更新前会自动实测下载速度并选最快线路；点右侧可立即检测"
+                    : $"上次测速最快：{name}";
             }
             else t.Text = "已关闭自动检测，将使用上方手动选择的线路";
         }
@@ -721,12 +721,12 @@ public partial class SettingsView : UserControl
         if (btn != null) btn.IsEnabled = false;
         try
         {
-            if (t != null) t.Text = "正在检测各线路延迟…";
+            if (t != null) t.Text = "正在实测各线路下载速度（每条 2MB 样本）…";
             var results = await UpdateService.Instance.DetectBestLineAsync();
             if (results.Count == 0) { if (t != null) t.Text = "检测失败：没有线路结果"; return; }
 
-            var best = results.Where(r => r.Ms >= 0).OrderBy(r => r.Ms).FirstOrDefault();
-            var summary = string.Join("  ·  ", results.Select(r => $"{r.Name} {(r.Ms >= 0 ? r.Ms + "ms" : "失败")}"));
+            var best = results.Where(r => r.MBps > 0).OrderByDescending(r => r.MBps).FirstOrDefault();
+            var summary = string.Join("  ·  ", results.Select(r => $"{r.Name} {(r.MBps > 0 ? $"{r.MBps:F2}MB/s" : "失败")}"));
 
             if (best.Name != null)
             {
@@ -736,8 +736,8 @@ public partial class SettingsView : UserControl
                 if (combo != null) combo.SelectedIndex = idx >= 0 ? idx : 0;
                 _config.UpdateProxy = best.Prefix;
 
-                if (t != null) t.Text = $"最佳线路：{best.Name}（{best.Ms} ms） · {summary}";
-                MainWindow.PushToast("更新线路", $"已选择最佳线路：{best.Name}（{best.Ms} ms）");
+                if (t != null) t.Text = $"最快线路：{best.Name}（{best.MBps:F2} MB/s） · {summary}";
+                MainWindow.PushToast("更新线路", $"已选择最快线路：{best.Name}（{best.MBps:F2} MB/s）");
             }
             else if (t != null) t.Text = $"全部线路均失败：{summary}";
         }

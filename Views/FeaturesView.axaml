@@ -4,24 +4,56 @@
              x:Class="SBtools.Views.FeaturesView">
 
     <UserControl.Styles>
-        <!-- 功能卡片：悬停微缩放 + 按下回弹（非线性缓动） -->
-        <Style Selector="Button.card">
-            <Setter Property="RenderTransform" Value="scale(1)"/>
+        <!-- 功能卡片：悬停轻抬 + 阴影 -->
+        <Style Selector="Button.tile">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="RenderTransform" Value="translateY(0px)"/>
             <Setter Property="Transitions">
                 <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24">
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22">
                         <TransformOperationsTransition.Easing>
-                            <ea:BackEaseOut/>
+                            <ea:CubicEaseOut/>
                         </TransformOperationsTransition.Easing>
                     </TransformOperationsTransition>
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Button.card:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.015)"/>
+        <Style Selector="Button.tile:pointerover">
+            <Setter Property="RenderTransform" Value="translateY(-3px)"/>
         </Style>
-        <Style Selector="Button.card:pressed">
-            <Setter Property="RenderTransform" Value="scale(0.985)"/>
+
+        <Style Selector="Border.stat">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="14,11"/>
+        </Style>
+        <Style Selector="TextBlock.statNum">
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="TextBlock.statLbl">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+        <Style Selector="TextBlock.secTitle">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Opacity" Value="0.92"/>
+        </Style>
+        <Style Selector="Border.iconTile">
+            <Setter Property="Width" Value="42"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </UserControl.Styles>
 
@@ -29,183 +61,169 @@
 
         <!-- ============ 主页 ============ -->
         <ScrollViewer x:Name="HomeView">
-            <StackPanel Margin="36" Spacing="18" MaxWidth="860">
+            <StackPanel Margin="32,24,32,30" Spacing="16" MaxWidth="880" HorizontalAlignment="Stretch">
 
-                <!-- 图标 + 名称 -->
-                <StackPanel Orientation="Horizontal" Spacing="16">
-                    <Border Width="64" Height="64"
-                            CornerRadius="16"
-                            Background="#14000000">
-                        <Image Source="/Assets/app.png"
-                               Width="52" Height="52"
-                               Stretch="Uniform" />
+                <!-- 品牌头 -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Width="58" Height="58" CornerRadius="15" ClipToBounds="True">
+                        <Image Source="/Assets/app.png" Stretch="UniformToFill"/>
                     </Border>
-                    <StackPanel VerticalAlignment="Center" Spacing="3">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Text="Vael" FontSize="30" FontWeight="Bold" />
-                            <Border Background="#F59E0B" CornerRadius="6" Padding="9,3"
-                                    VerticalAlignment="Center" Margin="0,4,0,0">
-                                <TextBlock Text="测试版" FontSize="11" Foreground="Black" FontWeight="SemiBold" />
+                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center" Spacing="3">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <TextBlock Text="Vael" FontSize="28" FontWeight="Bold"/>
+                            <Border Background="#F59E0B" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
+                                <TextBlock Text="测试版" FontSize="10.5" Foreground="Black" FontWeight="SemiBold"/>
                             </Border>
                         </StackPanel>
-                        <TextBlock Text="多功能 Windows 工具箱 · 小组件 · 系统优化"
-                                   FontSize="13" Opacity="0.6" />
+                        <TextBlock Text="多功能 Windows 工具箱 · 小组件 · 系统优化" FontSize="12.5" Opacity="0.55"/>
                     </StackPanel>
+                    <Border Grid.Column="2" VerticalAlignment="Center" Background="#1AFFFFFF"
+                            BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="999" Padding="11,4">
+                        <TextBlock x:Name="HeaderVersionText" Text="v0.8.2" FontSize="11" Opacity="0.7"/>
+                    </Border>
+                </Grid>
+
+                <!-- 数据一览 -->
+                <Grid ColumnDefinitions="*,*,*,*">
+                    <Border Grid.Column="0" Classes="stat" Margin="0,0,9,0">
+                        <StackPanel Spacing="1">
+                            <TextBlock Classes="statNum" Text="17"/>
+                            <TextBlock Classes="statLbl" Text="桌面小组件"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Classes="stat" Margin="0,0,9,0">
+                        <StackPanel Spacing="1">
+                            <TextBlock Classes="statNum" Text="114"/>
+                            <TextBlock Classes="statLbl" Text="系统优化项"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="2" Classes="stat" Margin="0,0,9,0">
+                        <StackPanel Spacing="1">
+                            <TextBlock Classes="statNum" Text="115"/>
+                            <TextBlock Classes="statLbl" Text="常见问题修复"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="3" Classes="stat">
+                        <StackPanel Spacing="1">
+                            <TextBlock Classes="statNum" Text="2"/>
+                            <TextBlock Classes="statLbl" Text="界面语言"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 快捷功能 -->
+                <StackPanel Spacing="8" Margin="0,4,0,0">
+                    <TextBlock Classes="secTitle" Text="快捷功能"/>
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto">
+
+                        <!-- 播放 CCTV -->
+                        <Button Grid.Row="0" Grid.Column="0" Classes="tile" Margin="0,0,5,10" Click="PlayCctvButton_Click">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,12">
+                                <Border Classes="iconTile" Background="#245AABFF">
+                                    <TextBlock Text="📺" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="播放 CCTV" FontSize="14.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="央视直播 · 全屏自动播放" FontSize="11.5" Opacity="0.5"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="›" FontSize="20" Opacity="0.35" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <!-- 校园网自动认证 -->
+                        <Button Grid.Row="0" Grid.Column="1" Classes="tile" Margin="5,0,0,10" Click="NetworkTile_Click">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,12">
+                                <Border Classes="iconTile" Background="#1F2ED9B0">
+                                    <TextBlock Text="🌐" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="校园网自动认证" FontSize="14.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="断网自动重连认证" FontSize="11.5" Opacity="0.5"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="›" FontSize="20" Opacity="0.35" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <!-- Windows 11 升级 -->
+                        <Button Grid.Row="1" Grid.Column="0" Classes="tile" Margin="0,0,5,10" Click="Win11Tile_Click">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,12">
+                                <Border Classes="iconTile" Background="#222C7CF0">
+                                    <TextBlock Text="🪟" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Windows 11 升级" FontSize="14.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="绕过 TPM / CPU 限制" FontSize="11.5" Opacity="0.5"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="›" FontSize="20" Opacity="0.35" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <!-- 梗图合集 -->
+                        <Button Grid.Row="1" Grid.Column="1" Classes="tile" Margin="5,0,0,10" Click="GalleryTile_Click">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,12">
+                                <Border Classes="iconTile" Background="#22F59E0B">
+                                    <TextBlock Text="🖼" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="梗图合集" FontSize="14.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="随机一图 · 每次打开都有惊喜" FontSize="11.5" Opacity="0.5"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="›" FontSize="20" Opacity="0.35" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <!-- 桌面小组件（整行） -->
+                        <Button Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Classes="tile" Click="WidgetTile_Click">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,12">
+                                <Border Classes="iconTile" Background="#1E5AABFF">
+                                    <TextBlock Text="📊" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="桌面小组件" FontSize="14.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="时钟 / 倒计时 / 骰子 / 抽号 / 性能监控… 进入管理页" FontSize="11.5" Opacity="0.5"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="进入管理页 →" FontSize="11.5" Opacity="0.45" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+                    </Grid>
                 </StackPanel>
 
                 <!-- 本次更新（跟随 GitHub Releases 最新版，离线显示内置） -->
                 <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
-                        Padding="20">
-                    <StackPanel Spacing="8">
-                        <TextBlock x:Name="UpdateCardTitle" Text="本次更新" FontSize="16" FontWeight="SemiBold" />
+                        CornerRadius="14"
+                        Padding="18,15">
+                    <StackPanel Spacing="7">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock x:Name="UpdateCardTitle" Text="本次更新" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="完整版本日志见「更新」页" FontSize="11" Opacity="0.4" VerticalAlignment="Center"/>
+                        </Grid>
                         <TextBlock x:Name="UpdateCardBody"
-                                   FontSize="13" Opacity="0.75" TextWrapping="Wrap"
-                                   Text="• 全新开屏：图标 + 名称 + 当前状态 + 进度条（ClassIsland 风）&#10;• 修复开屏与主窗口重叠：开屏关闭后才显示主窗口" />
-                        <TextBlock Text="完整版本日志见「更新」页"
-                                   FontSize="11" Opacity="0.45" />
+                                   FontSize="12.5" Opacity="0.72" TextWrapping="Wrap" MaxLines="9"
+                                   Text="• 首页重做：数据概览 + 快捷功能卡片网格&#10;• 更新下载改为实测下载速度：每次自动测速选最快线路，失败自动换线路重试"/>
                     </StackPanel>
                 </Border>
-
-                <!-- 亮点（功能卡片） -->
-                <TextBlock Text="亮点" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0" />
-
-                <!-- 播放 CCTV -->
-                <Button Click="PlayCctvButton_Click"
-                        Classes="card"
-                        HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Stretch"
-                        Padding="0"
-                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="10">
-                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="20,14">
-                        <TextBlock Grid.Column="0" Text="▶" FontSize="22"
-                                   VerticalAlignment="Center" Margin="0,0,16,0" />
-                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                            <TextBlock Text="播放 CCTV" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="央视直播 · 全屏自动播放" FontSize="12" Opacity="0.55" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="›" FontSize="24" Opacity="0.45"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-                </Button>
-
-                <!-- 校园网自动认证 -->
-                <Button Click="NetworkTile_Click"
-                        Classes="card"
-                        HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Stretch"
-                        Padding="0"
-                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="10">
-                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="20,14">
-                        <TextBlock Grid.Column="0" Text="🌐" FontSize="22"
-                                   VerticalAlignment="Center" Margin="0,0,16,0" />
-                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                            <TextBlock Text="校园网自动认证" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="断网自动重连认证" FontSize="12" Opacity="0.55" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="›" FontSize="24" Opacity="0.45"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-                </Button>
-
-                <!-- Windows 11 升级 -->
-                <Button Click="Win11Tile_Click"
-                        Classes="card"
-                        HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Stretch"
-                        Padding="0"
-                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="10">
-                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="20,14">
-                        <TextBlock Grid.Column="0" Text="🪟" FontSize="22"
-                                   VerticalAlignment="Center" Margin="0,0,16,0" />
-                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                            <TextBlock Text="Windows 11 升级" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="绕过 TPM / CPU 限制" FontSize="12" Opacity="0.55" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="›" FontSize="24" Opacity="0.45"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-                </Button>
-
-                <!-- 梗图合集 -->
-                <Button Click="GalleryTile_Click"
-                        Classes="card"
-                        HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Stretch"
-                        Padding="0"
-                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="10">
-                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="20,14">
-                        <TextBlock Grid.Column="0" Text="🖼" FontSize="22"
-                                   VerticalAlignment="Center" Margin="0,0,16,0" />
-                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                            <TextBlock Text="梗图合集" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="随机一图 · 每次打开都有惊喜" FontSize="12" Opacity="0.55" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="›" FontSize="24" Opacity="0.45"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-                </Button>
-
-                <!-- 桌面小组件 -->
-                <Button Click="WidgetTile_Click"
-                        Classes="card"
-                        HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Stretch"
-                        Padding="0"
-                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="10">
-                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="20,14">
-                        <TextBlock Grid.Column="0" Text="📊" FontSize="22"
-                                   VerticalAlignment="Center" Margin="0,0,16,0" />
-                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                            <TextBlock Text="桌面小组件" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="时钟 / 倒计时 / 骰子 / 抽号 / 性能监控…进入管理页" FontSize="12" Opacity="0.55" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="›" FontSize="24" Opacity="0.45"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-                </Button>
 
                 <!-- 每日一言（点击换一句） -->
                 <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
-                        Padding="20"
+                        CornerRadius="14"
+                        Padding="18,14"
                         Cursor="Hand"
                         PointerPressed="DailyQuoteCard_PointerPressed">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="每日一言 · 点击换一句" FontSize="14" FontWeight="SemiBold" Opacity="0.7" />
-                        <TextBlock x:Name="DailyQuoteText"
-                                   FontSize="14"
-                                   TextWrapping="Wrap"
-                                   Opacity="0.85" />
+                    <StackPanel Spacing="7">
+                        <TextBlock Text="每日一言 · 点击换一句" FontSize="12" FontWeight="SemiBold" Opacity="0.55"/>
+                        <TextBlock x:Name="DailyQuoteText" FontSize="14.5" TextWrapping="Wrap" Opacity="0.88"/>
                     </StackPanel>
                 </Border>
 
                 <!-- 随机梗图（主页底部，点击进入合集） -->
-                <Button Click="GalleryTile_Click" Classes="card"
-                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                        Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="12">
-                    <StackPanel Spacing="8" Margin="0,0,0,8">
-                        <TextBlock Text="随机一图 · 点击进入合集" FontSize="14" Opacity="0.6"/>
-                        <Border CornerRadius="12" ClipToBounds="True">
+                <Button Click="GalleryTile_Click" Classes="tile" x:Name="RandomImageButton">
+                    <StackPanel Spacing="8" Margin="14,12,14,14">
+                        <TextBlock Text="随机一图 · 点击进入合集" FontSize="12" Opacity="0.55"/>
+                        <Border CornerRadius="10" ClipToBounds="True">
                             <Image x:Name="RandomImage" Stretch="Uniform" MaxHeight="300"/>
                         </Border>
                     </StackPanel>

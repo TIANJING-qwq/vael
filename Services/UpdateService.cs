@@ -1,5 +1,6 @@
 using SBtools.Models;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -328,17 +329,20 @@ public sealed class UpdateService
         ("v6.gh-proxy.org", "https://v6.gh-proxy.org/"),
     };
 
-    /// <summary>最近一次线路检测结果（Ms = -1 表示失败）</summary>
-    public System.Collections.Generic.List<(string Name, string Prefix, int Ms)> LastLineResults { get; private set; } = new();
+    /// <summary>最近一次线路测速结果（Ms = 首字节延迟；MBps = 实测下载速度，0 表示失败）</summary>
+    public System.Collections.Generic.List<(string Name, string Prefix, int Ms, double MBps)> LastLineResults { get; private set; } = new();
 
-    /// <summary>最近一次检测出的最佳线路名</summary>
+    /// <summary>最近一次检测出的最快线路名</summary>
     public string? BestLineName { get; private set; }
 
+    /// <summary>每条线路实测下载的样本大小（2MB）</summary>
+    private const int SpeedSampleBytes = 2 * 1024 * 1024;
+
     /// <summary>
-    /// 并行探测各线路到最新 Release 安装包的响应延迟（Range 小请求，只看响应头），返回全部结果。
-    /// 结果按传入顺序（直连、各镜像），失败为 -1。
+    /// 并行测速：对每条线路（直连 + 各 gh-proxy 镜像）实际下载 2MB 样本，按 MB/s 选最快的。
+    /// 返回全部结果（Ms = 首字节延迟，MBps = 实测速度，0 = 失败）。
     /// </summary>
-    public async Task<System.Collections.Generic.List<(string Name, string Prefix, int Ms)>> DetectBestLineAsync()
+    public async Task<System.Collections.Generic.List<(string Name, string Prefix, int Ms, double MBps)>> DetectBestLineAsync()
     {
         string? assetUrl = null;
         try
@@ -360,7 +364,7 @@ public sealed class UpdateService
                 }
             }
         }
-        catch (Exception ex) { LogService.Log($"检测线路：获取测试资源失败: {ex.Message}", "更新"); }
+        catch (Exception ex) { LogService.Log($"测速：获取测试资源失败: {ex.Message}", "更新"); }
 
         // API 限流兜底：网页通道拿 tag → 拼最新安装包地址（CI 命名固定 Vael_Setup_<tag>.exe）
         if (assetUrl == null)
@@ -380,39 +384,52 @@ public sealed class UpdateService
         {
             var sw = Stopwatch.StartNew();
             int ms = -1;
+            long got = 0;
             try
             {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("Vael-Updater");
                 using var req = new HttpRequestMessage(HttpMethod.Get, c.Prefix + baseUrl);
-                req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 1023);
+                req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, SpeedSampleBytes - 1);
                 using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
-                if (resp.IsSuccessStatusCode || (int)resp.StatusCode == 206)
-                    ms = (int)sw.ElapsedMilliseconds;
+                if (!resp.IsSuccessStatusCode && (int)resp.StatusCode != 206) return (Name: c.Name, Prefix: c.Prefix, Ms: -1, MBps: 0d);
+                ms = (int)sw.ElapsedMilliseconds;
+
+                using var st = await resp.Content.ReadAsStreamAsync();
+                var buf = new byte[65536];
+                while (got < SpeedSampleBytes && sw.ElapsedMilliseconds < 20000)
+                {
+                    var n = await st.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, SpeedSampleBytes - got)));
+                    if (n <= 0) break;
+                    got += n;
+                }
             }
             catch { }
-            return (c.Name, c.Prefix, ms);
+
+            var sec = Math.Max(sw.Elapsed.TotalSeconds, 0.001);
+            var mbps = got > 0 ? Math.Round(got / 1048576.0 / sec, 2) : 0d;
+            return (Name: c.Name, Prefix: c.Prefix, Ms: got > 0 ? ms : -1, MBps: mbps);
         }).ToList();
 
         var arr = await Task.WhenAll(tasks);
-        LastLineResults = arr.Select(t => (t.Name, t.Prefix, t.ms)).ToList();
+        LastLineResults = arr.Select(t => (t.Name, t.Prefix, t.Ms, t.MBps)).ToList();
 
-        var best = LastLineResults.Where(r => r.Ms >= 0).OrderBy(r => r.Ms).FirstOrDefault();
+        var best = LastLineResults.Where(r => r.MBps > 0).OrderByDescending(r => r.MBps).FirstOrDefault();
         if (best.Name != null)
         {
             BestLineName = best.Name;
-            LogService.Log($"线路检测完成：最佳 {best.Name}（{best.Ms} ms）；" +
-                string.Join(" | ", LastLineResults.Select(r => $"{r.Name}:{(r.Ms >= 0 ? r.Ms + "ms" : "失败")}")), "更新");
+            LogService.Log($"线路测速完成：最快 {best.Name}（{best.MBps:F2} MB/s，首字节 {best.Ms} ms）；" +
+                string.Join(" | ", LastLineResults.Select(r => $"{r.Name}:{(r.MBps > 0 ? $"{r.MBps:F2}MB/s" : "失败")}")), "更新");
         }
         else
         {
             BestLineName = null;
-            LogService.Log("线路检测：全部线路均失败", "更新");
+            LogService.Log("线路测速：全部线路均失败", "更新");
         }
         return LastLineResults;
     }
 
-    /// <summary>更新下载前决定用哪个线路前缀：开启「自动检测最佳线路」时先测速，取最快</summary>
+    /// <summary>更新下载前决定用哪个线路前缀：开启「自动检测最佳线路」时先实测下载速度，取最快</summary>
     private async Task<string> ResolveProxyPrefixAsync()
     {
         try
@@ -420,17 +437,50 @@ public sealed class UpdateService
             if (ConfigManager.Instance.UpdateProxyAuto)
             {
                 var res = await DetectBestLineAsync();
-                var best = res.Where(r => r.Ms >= 0).OrderBy(r => r.Ms).FirstOrDefault();
+                var best = res.Where(r => r.MBps > 0).OrderByDescending(r => r.MBps).FirstOrDefault();
                 if (best.Name != null)
                 {
-                    LogService.Log($"自动选择最佳线路: {best.Name}（{best.Ms} ms）", "更新");
+                    LogService.Log($"自动选择最快线路: {best.Name}（{best.MBps:F2} MB/s）", "更新");
+                    try { ConfigManager.Instance.UpdateProxy = best.Prefix; } catch { } // 同步手动线路下拉
                     return best.Prefix;
                 }
-                LogService.Log("自动线路检测全部失败，回退到当前设置的手动线路", "更新");
+                LogService.Log("自动线路测速全部失败，回退到当前设置的手动线路", "更新");
             }
         }
         catch (Exception ex) { LogService.Log($"自动选择线路异常: {ex.Message}", "更新"); }
         return ConfigManager.Instance.UpdateProxy ?? "";
+    }
+
+    /// <summary>
+    /// 用测速选出的最快线路下载；若中途失败，按测速排名自动换下一条线路重试。
+    /// </summary>
+    private async Task DownloadWithFallbackAsync(string setupUrl, string destPath, string firstPrefix, CancellationToken token)
+    {
+        var order = new List<string> { firstPrefix };
+        foreach (var r in LastLineResults.Where(r => r.MBps > 0).OrderByDescending(r => r.MBps))
+            if (!order.Contains(r.Prefix)) order.Add(r.Prefix);
+        foreach (var p in new[] { ConfigManager.Instance.UpdateProxy ?? "", "" })
+            if (!order.Contains(p)) order.Add(p);
+
+        Exception? last = null;
+        foreach (var prefix in order.Take(4))
+        {
+            try
+            {
+                try { File.Delete(destPath); } catch { }
+                if (prefix != firstPrefix)
+                    LogService.Log($"换线路重试: {(string.IsNullOrEmpty(prefix) ? "直连" : prefix)}", "更新");
+                await DownloadFileAsync(prefix + setupUrl, destPath, token);
+                return;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                last = ex;
+                LogService.Log($"线路下载失败 [{prefix}]: {ex.Message}", "更新");
+            }
+        }
+        if (last != null) throw last;
     }
 
     /// <summary>安装器命令行：静默级别 + 就地覆盖当前程序目录（便携版关键）+ 安装日志</summary>
@@ -577,8 +627,8 @@ public sealed class UpdateService
             var setupPath = Path.Combine(ConfigManager.AppDataDir, "updates", assetName ?? "Vael_Setup.exe");
             try { Directory.CreateDirectory(Path.GetDirectoryName(setupPath)!); } catch { }
             try { File.Delete(setupPath); } catch { }
-            await DownloadFileAsync(await ResolveProxyPrefixAsync() + dl,
-                setupPath, CancellationToken.None);
+            var firstPrefix = await ResolveProxyPrefixAsync();
+            await DownloadWithFallbackAsync(dl, setupPath, firstPrefix, CancellationToken.None);
 
             var len = 0L;
             try { len = new FileInfo(setupPath).Length; } catch { }
@@ -670,9 +720,7 @@ public sealed class UpdateService
                     try { File.Delete(setupPath); } catch { }
 
                     var linePrefix = await ResolveProxyPrefixAsync();
-                    await DownloadFileAsync(
-                        linePrefix + setupUrl,
-                        setupPath, token);
+                    await DownloadWithFallbackAsync(setupUrl, setupPath, linePrefix, token);
 
                     // ★ 完整性校验：远端返回 HTML/0 字节时绝不能当安装包执行
                     var len = 0L;

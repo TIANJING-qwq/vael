@@ -255,7 +255,7 @@
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                                         <TextBlock Classes="setTitle" Text="自动检测最佳线路" />
-                                        <TextBlock Classes="setDesc" Text="更新前自动测速（直连 + 各 gh-proxy 镜像），选延迟最低的一条下载" />
+                                        <TextBlock Classes="setDesc" Text="每次更新前实测下载速度（直连 + 4 个 gh-proxy 镜像，各下 2MB 样本），选最快的一条下载" />
                                     </StackPanel>
                                     <ToggleSwitch Grid.Column="1" x:Name="UpdateProxyAutoSwitch" VerticalAlignment="Center" Margin="12,0,0,0"
                                                   IsCheckedChanged="UpdateProxyAutoSwitch_Changed" />

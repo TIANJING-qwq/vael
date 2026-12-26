@@ -100,6 +100,12 @@ public partial class FeaturesView : UserControl
     {
         InitializeComponent();
         LoadDailyQuote();
+        try
+        {
+            var v = typeof(FeaturesView).Assembly.GetName().Version;
+            if (v != null) HeaderVersionText.Text = $"v{v.Major}.{v.Minor}.{v.Build}";
+        }
+        catch { }
     }
 
     private void LoadDailyQuote()
