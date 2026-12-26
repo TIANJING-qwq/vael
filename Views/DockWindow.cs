@@ -334,46 +334,36 @@ public class DockWindow : Window
     // ============================================================
     private void ApplyMaterial(SimpleWidgetWindow.MatInfo m)
     {
-        // 与 SimpleWidgetWindow 一致：用 Avalonia 内置材质（Mica / AcrylicBlur），弃用旧 SCA 自绘亚克力
+        // ★ 与 SimpleWidgetWindow 一致：自绘渐变玻璃卡片（不依赖 DWM / SCA / SKSL）
         try
         {
             Background = Brushes.Transparent;
-            TransparencyBackgroundFallback = new SolidColorBrush(Color.Parse("#FF1E2128"));
-            if (m.Gloss) TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
-            else if (m.Backdrop == 1) TransparencyLevelHint = new[] { WindowTransparencyLevel.Mica, WindowTransparencyLevel.Transparent };
-            else TransparencyLevelHint = new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent };
-        }
-        catch { }
-        try
-        {
+            TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
+            TransparencyBackgroundFallback = new SolidColorBrush(Color.Parse("#FF14161C"));
             var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             if (hwnd != IntPtr.Zero)
             {
-                int sysBd = 0; // 清掉旧的系统背景属性，避免云母/亚克力互相残留
+                int sysBd = 0;
                 _ = DwmSetWindowAttribute(hwnd, 38, ref sysBd, 4);
                 int pref = 2;
                 _ = DwmSetWindowAttribute(hwnd, 33, ref pref, 4);
-                // ★ 去白框：DWM 边框色设为 NONE（Win11 默认会给窗口描一圈系统色边）
                 int none = unchecked((int)0xFFFFFFFE);
                 _ = DwmSetWindowAttribute(hwnd, 34, ref none, 4);
             }
         }
         catch { }
 
-        _card.Background = m.Gloss
-            ? null // 真折射液态玻璃：底由 SKSL 着色器绘制
-            : new SolidColorBrush(Color.Parse(m.CardHex));
-        _card.BorderBrush = Brush.Parse(m.Gloss ? "#59FFFFFF" : "#33FFFFFF");
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+        };
+        brush.GradientStops.Add(new GradientStop(Color.Parse(m.GradFrom), 0));
+        brush.GradientStops.Add(new GradientStop(Color.Parse(m.GradTo), 1));
+        _card.Background = brush;
+        _card.BorderBrush = Brush.Parse(m.Gloss ? "#40FFFFFF" : "#2EFFFFFF");
         _card.BorderThickness = new Thickness(1);
-        _card.Child = m.Gloss
-            ? new Controls.LiquidGlass
-            {
-                CornerRadius = 18,
-                Strength = 0, // 0 = 按 Dock 尺寸自动
-                TintOpacity = 0.10,
-                Child = _strip,
-            }
-            : _strip;
+        _card.Child = _strip;
     }
 
     [DllImport("dwmapi.dll")]

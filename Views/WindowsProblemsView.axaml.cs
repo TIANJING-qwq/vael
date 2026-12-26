@@ -34,11 +34,11 @@ public partial class WindowsProblemsView : UserControl
         _catCards.Clear();
         CategoryCardsHost.Children.Clear();
 
-        AddCategoryCard(null, "全部", "📋");
+        AddCategoryCard(null, LocalizationService.T("全部"), "📋");
         foreach (var c in WindowsProblemCatalog.Categories)
         {
             var count = WindowsProblemCatalog.All.Count(p => p.Category == c);
-            AddCategoryCard(c, $"{c}  {count}", null);
+            AddCategoryCard(c, $"{LocalizationService.T(c)}  {count}", null);
         }
         UpdateCardStyles();
     }
@@ -108,9 +108,9 @@ public partial class WindowsProblemsView : UserControl
         foreach (var p in list)
             _filtered.Add(p);
 
-        CountText.Text = _selectedCat == null
-            ? $"共 {_filtered.Count} 个"
-            : $"{_selectedCat} · {_filtered.Count} 个";
+        CountText.Text = LocalizationService.IsEnglish
+            ? (_selectedCat == null ? $"{_filtered.Count} items" : $"{LocalizationService.T(_selectedCat)} · {_filtered.Count}")
+            : (_selectedCat == null ? $"共 {_filtered.Count} 个" : $"{_selectedCat} · {_filtered.Count} 个");
         EmptyHint.IsVisible = _filtered.Count == 0;
     }
 

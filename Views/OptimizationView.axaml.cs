@@ -361,7 +361,9 @@ public partial class OptimizationView : UserControl
         int total = _toggles.Count;
         var text = this.FindControl<TextBlock>("OptimizationStatusText");
         if (text != null)
-            text.Text = $"共 {applied} 项已启用 / {total} 项可选";
+            text.Text = LocalizationService.IsEnglish
+            ? $"{applied} enabled / {total} available"
+            : $"共 {applied} 项已启用 / {total} 项可选";
     }
 
     private void AppendLog(string message)
@@ -373,7 +375,7 @@ public partial class OptimizationView : UserControl
 
             var line = new TextBlock
             {
-                Text = $"{DateTime.Now:HH:mm:ss}  {message}",
+                Text = $"{DateTime.Now:HH:mm:ss}  {LocalizationService.T(message)}",
                 FontFamily = new FontFamily("Consolas,Menlo,monospace"),
                 FontSize = 11,
                 Foreground = SolidColorBrush.Parse("#D4D4D4"),

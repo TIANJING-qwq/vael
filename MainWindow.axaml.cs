@@ -84,6 +84,24 @@ public partial class MainWindow : Window
 
         LocalizationService.LanguageChanged += OnLanguageChanged;
 
+        // ★ 全局多语：英文模式下定时重新翻译整窗文本（覆盖动态赋值 / 虚拟化列表新生成的元素）
+        var locTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        locTimer.Tick += (_, _) =>
+        {
+            if (!LocalizationService.IsEnglish) return;
+            try
+            {
+                LocalizationService.ApplyTo(this);
+                if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime dl)
+                {
+                    foreach (var w in dl.Windows)
+                        if (!ReferenceEquals(w, this)) LocalizationService.ApplyTo(w);
+                }
+            }
+            catch { }
+        };
+        locTimer.Start();
+
         _scheduler = new PlaybackScheduler(OnScheduleStart, OnScheduleStop);
         ApplyScheduleConfig();
 

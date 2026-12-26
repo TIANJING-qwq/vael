@@ -32,22 +32,18 @@ public partial class SimpleWidgetWindow : Window
         public string Title = "";
     }
 
-    // ===== 材质系统：与主界面同源——DWM 系统背景（云母/亚克力），下拉选择 =====
-    public sealed record MatInfo(string Name, string CardHex, int Backdrop, bool Gloss = false)
+    // ===== 材质系统：自绘「渐变玻璃卡片」（不依赖 DWM / SCA / SKSL，任何系统下都稳定一致） =====
+    public sealed record MatInfo(string Name, string GradFrom, string GradTo, int Backdrop, bool Gloss = false)
     {
-        public bool Dark => Convert.ToInt32(CardHex.Substring(3, 2), 16) +
-                            Convert.ToInt32(CardHex.Substring(5, 2), 16) +
-                            Convert.ToInt32(CardHex.Substring(7, 2), 16) < 330;
-        public Avalonia.Media.IBrush ForeBrush => Dark ? Brushes.White : Brushes.Black;
+        public bool Dark => true;
+        public Avalonia.Media.IBrush ForeBrush => Brushes.White;
     }
 
-    // DWMWA_SYSTEMBACKDROP_TYPE: 1=云母；亚克力用 ACCENT 合成模糊（对无边框窗最可靠）
     public static readonly MatInfo[] Materials =
     {
-        // 云母 / 亚克力：用 Avalonia 内置 TransparencyLevelHint（与主窗口同源），卡片底色加深保证可读
-        new("云母", "#C4202020", 1),
-        new("亚克力", "#B8202020", 2),
-        new("液态玻璃", "#28282828", 2, Gloss: true), // 真折射：采样壁纸 + SKSL 边缘弯折
+        new("云母", "#252934", "#191C23", 1),                  // 深灰蓝
+        new("亚克力", "#162A44", "#0C1A2C", 2),                // 深蓝
+        new("液态玻璃", "#20263B", "#2E3A57", 2, Gloss: true), // 紫蓝玻璃
     };
 
     /// <summary>材质切换广播（DockWindow 等非 SimpleWidgetWindow 窗口跟随）</summary>
@@ -93,8 +89,8 @@ public partial class SimpleWidgetWindow : Window
     private readonly Config _cfg;
     private readonly Border _card = new()
     {
-        CornerRadius = new Avalonia.CornerRadius(18),
-        BorderBrush = Brush.Parse("#33FFFFFF"),
+        CornerRadius = new Avalonia.CornerRadius(20),
+        BorderBrush = Brush.Parse("#2EFFFFFF"),
         BorderThickness = new Avalonia.Thickness(1),
         Margin = new Avalonia.Thickness(0),
         ClipToBounds = true,
@@ -317,36 +313,18 @@ public partial class SimpleWidgetWindow : Window
 
     private void ApplyMaterial()
     {
-        // 与主窗口同一套材质管线：Avalonia 内置 TransparencyLevelHint（Mica / AcrylicBlur）。
-        // 旧版用 SetWindowCompositionAttribute 自绘亚克力，在这台 Win11 上渲染成灰白块、文字看不清 → 已弃用。
+        // ★ 材质 = 自绘「渐变玻璃卡片」：深色渐变 + 高光描边。
+        //   不再依赖 DWM 毛玻璃 / SetWindowCompositionAttribute / SKSL 折射（在 Win11 无边框窗上会出白边、灰块、裁字）。
         try
         {
             Background = Brushes.Transparent;
-            TransparencyBackgroundFallback = new SolidColorBrush(Avalonia.Media.Color.Parse("#FF1E2128"));
-            if (_mat.Gloss)
-            {
-                // 液态玻璃：SKSL 着色器画主体，底下仍需要一层暗色 accent 兜底（原来就靠它）
-                TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
-                EnableBlurBehind(this, "#99202020");
-            }
-            else
-            {
-                EnableBlurBehind(this, null); // 清掉液态玻璃残留的 accent
-                if (_mat.Backdrop == 1)
-                    TransparencyLevelHint = new[] { WindowTransparencyLevel.Mica, WindowTransparencyLevel.Transparent };
-                else
-                    TransparencyLevelHint = new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent };
-            }
-        }
-        catch { }
-
-        try
-        {
+            TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
+            TransparencyBackgroundFallback = new SolidColorBrush(Avalonia.Media.Color.Parse("#FF14161C"));
+            EnableBlurBehind(this, null);
             var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             if (hwnd != IntPtr.Zero)
             {
-                // 材质切换时清掉旧的系统背景属性（避免云母/亚克力互相残留）
-                int sysBd = 0; // DWMSBT_NONE
+                int sysBd = 0;
                 _ = DwmSetWindowAttribute(hwnd, 38, ref sysBd, 4);
                 int pref = 2; // DWM 圆角
                 _ = DwmSetWindowAttribute(hwnd, 33, ref pref, 4);
@@ -354,20 +332,17 @@ public partial class SimpleWidgetWindow : Window
         }
         catch { }
 
-        _card.Background = _mat.Gloss
-            ? null // 真折射液态玻璃：底由 SKSL 着色器绘制
-            : new SolidColorBrush(Avalonia.Media.Color.Parse(_mat.CardHex));
-        _card.BorderBrush = Brush.Parse(_mat.Gloss ? "#59FFFFFF" : "#33FFFFFF");
-        _card.BorderThickness = new Avalonia.Thickness(1);
-        if (_scrim != null) _scrim.Background = Brushes.Transparent;
-        if (_liquid != null)
+        var brush = new LinearGradientBrush
         {
-            _liquid.IsVisible = _mat.Gloss;
-            _liquid.Strength = 0; // 0 = 按控件尺寸自动换算
-            _liquid.TintOpacity = 0.10;
-        }
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+        };
+        brush.GradientStops.Add(new GradientStop(Color.Parse(_mat.GradFrom), 0));
+        brush.GradientStops.Add(new GradientStop(Color.Parse(_mat.GradTo), 1));
+        _card.Background = brush;
+        _card.BorderBrush = Brush.Parse(_mat.Gloss ? "#40FFFFFF" : "#2EFFFFFF");
+        _card.BorderThickness = new Avalonia.Thickness(1);
 
-        // 字色按材质亮度反色
         SetForegrounds(_card, _mat.ForeBrush);
         StopLiquid();
     }
@@ -694,7 +669,9 @@ public partial class SimpleWidgetWindow : Window
                 case Kind.Clock:
                     var now = DateTime.Now;
                     _big.Text = now.ToString("HH:mm:ss");
-                    _sub.Text = now.ToString("yyyy年M月d日 ") + "周" + "日一二三四五六"[(int)now.DayOfWeek];
+                    _sub.Text = LocalizationService.IsEnglish
+                        ? now.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))
+                        : now.ToString("yyyy年M月d日 ") + "周" + "日一二三四五六"[(int)now.DayOfWeek];
                     break;
                 case Kind.Countdown:
                     var left = _cfg.Target - DateTime.Now;
