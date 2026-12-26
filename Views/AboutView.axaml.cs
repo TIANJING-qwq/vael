@@ -4,13 +4,14 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Transformation;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using SBtools.Models;
 using SBtools.Services;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
@@ -21,23 +22,12 @@ public partial class AboutView : UserControl
 {
     private const string GitHubUrl = "https://github.com/TIANJING-qwq/Vael";
 
-    private readonly List<Control> _fadeTargets = new();
-
-    private readonly Dictionary<string, double> _targetOpacity = new()
-    {
-        ["BannerCard"]        = 1.0,
-        ["AppIcon"]           = 1.0,
-        ["ChineseName"]       = 0.85,
-        ["LineVersion"]       = 0.5,
-        ["LineDesc"]          = 0.6,
-        ["MetaStrip"]         = 1.0,
-        ["CreditsSection"]    = 1.0,
-        ["ButtonRow"]         = 1.0,
-        ["UpdateStatusText"]  = 0.6,
-    };
-
     private bool _played;
     private bool _isCheckingUpdate;
+
+    // 极光（主视觉光斑）缓慢往返漂移
+    private DispatcherTimer? _auroraTimer;
+    private bool _auroraOn;
 
     private static string DisplayVersion
     {
@@ -46,20 +36,20 @@ public partial class AboutView : UserControl
             try
             {
                 var v = typeof(AboutView).Assembly.GetName().Version;
-                return v != null ? $"Dev{v.Major}.{v.Minor}.{v.Build}" : "Dev0.0.0";
+                return v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v0.0.0";
             }
-            catch { return "Dev0.0.0"; }
+            catch { return "v0.0.0"; }
         }
     }
 
     // ============================================================
-    // 🥚 彩蛋：连点 Logo 5 次 → 字母波浪跳动 + 变色
+    // 🥚 彩蛋：连点 Logo 5 次 → 字母波浪跳动 + 变色（结束后恢复原样）
     // ============================================================
     private int _eggClicks;
     private DateTime _eggLast = DateTime.MinValue;
     private bool _eggPlaying;
 
-    private void Logo_PointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    private void Logo_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         // 2 秒内连点才累计
         if ((DateTime.Now - _eggLast).TotalSeconds > 2)
@@ -78,17 +68,36 @@ public partial class AboutView : UserControl
         var letters = new[] { Letter0, Letter1, Letter2, Letter3 };
         var colors = new[]
         {
-            Avalonia.Media.Brush.Parse("#FF5555"),
-            Avalonia.Media.Brush.Parse("#FFAA00"),
-            Avalonia.Media.Brush.Parse("#22AA22"),
-            Avalonia.Media.Brush.Parse("#60CDFF"),
+            Brush.Parse("#FF6B6B"),
+            Brush.Parse("#FFC24D"),
+            Brush.Parse("#5BD75B"),
+            Brush.Parse("#60CDFF"),
         };
 
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        // 记住原状态（结束后必须还原，否则字标会一直保持彩虹色）
+        var originals = new IBrush?[letters.Length];
+        var savedTransitions = new Transitions?[letters.Length];
+        for (int i = 0; i < letters.Length; i++)
+        {
+            originals[i] = letters[i].Foreground;
+            savedTransitions[i] = letters[i].Transitions;
+            letters[i].Transitions = null; // 波浪动画自己逐帧算，不让过渡插值拖慢
+        }
+
+        var sw = Stopwatch.StartNew();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         const int perLetterMs = 420;
         const int staggerMs = 90;
-        const int totalMs = perLetterMs + staggerMs * 3 + 120;
+
+        void Restore()
+        {
+            for (int i = 0; i < letters.Length; i++)
+            {
+                letters[i].RenderTransform = null;
+                letters[i].Foreground = originals[i];
+                letters[i].Transitions = savedTransitions[i];
+            }
+        }
 
         timer.Tick += (_, _) =>
         {
@@ -112,7 +121,7 @@ public partial class AboutView : UserControl
                     double phase = t / (double)perLetterMs;
                     double bounce = Math.Sin(phase * Math.PI) * 14;
                     letters[i].RenderTransform =
-                        Avalonia.Media.Transformation.TransformOperations.Parse($"translateY({bounce:0.##}px)");
+                        TransformOperations.Parse($"translateY({bounce:0.##}px)");
                 }
 
                 // 颜色轮换（跳动期间）
@@ -125,14 +134,20 @@ public partial class AboutView : UserControl
                 if (done)
                 {
                     timer.Stop();
+                    Restore();
                     _eggPlaying = false;
                 }
             }
-            catch { timer.Stop(); _eggPlaying = false; }
+            catch
+            {
+                timer.Stop();
+                Restore();
+                _eggPlaying = false;
+            }
         };
 
         timer.Start();
-        MainWindow.PushToast("🥚", "你发现了隐藏彩蛋！Vael 感谢你的好奇心～", 6);
+        MainWindow.PushToast("隐藏彩蛋", "你发现了隐藏彩蛋！Vael 感谢你的好奇心～", 6);
     }
 
     public AboutView()
@@ -145,61 +160,42 @@ public partial class AboutView : UserControl
         // ★ 加载制作人员头像（容错，失败不崩）
         LoadCreditImages();
 
-        // ★ 浮入目标以"容器"为单位：横幅整卡、元信息整条、制作人员卡、按钮行
-        _fadeTargets.AddRange(new Control[]
+        // ── 入场初始态：透明 + 下移，配非线性过渡（全部用 Cubic / Exponential，无过冲） ──
+        Prep(BannerCard, 22, 520, 700);
+        Prep(AppIcon, 0);
+        foreach (var l in new[] { Letter0, Letter1, Letter2, Letter3 })
         {
-            BannerCard, MetaStrip, CreditsSection, ButtonRow, UpdateStatusText,
-            // 横幅内部的文字（在整卡浮入后错峰出现）
-            AppIcon, ChineseName, LineVersion, LineDesc,
-        });
-
-        foreach (var t in _fadeTargets)
-        {
-            t.Opacity = 0;
-            t.RenderTransform = TransformOperations.Parse("translateY(14px)");
-
-            t.Transitions = new Transitions
+            l.Opacity = 0;
+            l.RenderTransform = TransformOperations.Parse("translateY(26px)");
+            l.Transitions = new Transitions
             {
                 new DoubleTransition
                 {
                     Property = OpacityProperty,
-                    Duration = TimeSpan.FromMilliseconds(500),
-                    Easing = new ExponentialEaseOut()
+                    Duration = TimeSpan.FromMilliseconds(420),
+                    Easing = new ExponentialEaseOut(),
                 },
                 new TransformOperationsTransition
                 {
                     Property = RenderTransformProperty,
-                    Duration = TimeSpan.FromMilliseconds(600),
-                    Easing = new BackEaseOut()
-                }
-            };
-        }
-
-        // 标题字母：初始在下方且透明，随后从左往右依次上浮
-        for (int i = 0; i < 4; i++)
-        {
-            var letter = this.FindControl<TextBlock>($"Letter{i}");
-            if (letter == null) continue;
-            letter.Opacity = 0;
-            letter.RenderTransform = TransformOperations.Parse("translateY(30px)");
-            letter.Transitions = new Transitions
-            {
-                new DoubleTransition
-                {
-                    Property = OpacityProperty,
-                    Duration = TimeSpan.FromMilliseconds(450),
-                    Easing = new ExponentialEaseOut()
+                    Duration = TimeSpan.FromMilliseconds(560),
+                    Easing = new CubicEaseOut(),
                 },
-                new TransformOperationsTransition
-                {
-                    Property = RenderTransformProperty,
-                    Duration = TimeSpan.FromMilliseconds(500),
-                    Easing = new BackEaseOut()
-                }
             };
         }
+        Prep(ChineseName, 8);
+        Prep(LineDesc, 8);
+        Prep(BadgeRow, 8);
+        Prep(MetaStrip, 10);
+        Prep(CreditsSection, 18);
+        Prep(Profile0, 12);
+        Prep(Profile1, 12);
+        Prep(Profile2, 12);
+        Prep(ButtonRow, 12);
+        Prep(UpdateStatusText, 6);
+        Prep(FooterNote, 6);
 
-        LineVersion.Text = $"版本 {DisplayVersion}";
+        LineVersion.Text = DisplayVersion;
 
         AttachedToVisualTree += async (_, __) =>
         {
@@ -207,6 +203,66 @@ public partial class AboutView : UserControl
             _played = true;
             await PlayAnimationAsync();
         };
+        DetachedFromVisualTree += (_, __) => StopAurora();
+    }
+
+    // ============================================================
+    // 入场动画工具：Prep（隐藏+下移+过渡） / Show（回到目标值）
+    // ============================================================
+    private static void Prep(Control c, double y = 16, int opacityMs = 480, int moveMs = 620)
+    {
+        c.Opacity = 0;
+        c.RenderTransform = TransformOperations.Parse($"translateY({y}px)");
+        c.Transitions = new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = OpacityProperty,
+                Duration = TimeSpan.FromMilliseconds(opacityMs),
+                Easing = new ExponentialEaseOut(),
+            },
+            new TransformOperationsTransition
+            {
+                Property = RenderTransformProperty,
+                Duration = TimeSpan.FromMilliseconds(moveMs),
+                Easing = new CubicEaseOut(),
+            },
+        };
+    }
+
+    private static void Show(Control c, double opacity = 1)
+    {
+        c.Opacity = opacity;
+        c.RenderTransform = TransformOperations.Parse("translateY(0px)");
+    }
+
+    // ============================================================
+    // 极光：让主视觉的光斑缓慢呼吸（SineInOut，6s 往返）
+    // ============================================================
+    private void StartAurora()
+    {
+        if (_auroraTimer != null) return;
+        _auroraTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.6) };
+        _auroraTimer.Tick += (_, _) => ToggleAurora();
+        _auroraTimer.Start();
+    }
+
+    private void StopAurora()
+    {
+        try { _auroraTimer?.Stop(); } catch { }
+        _auroraTimer = null;
+    }
+
+    private void ToggleAurora()
+    {
+        try
+        {
+            _auroraOn = !_auroraOn;
+            GlowA.RenderTransform = TransformOperations.Parse(_auroraOn ? "translate(36px, 18px)" : "translate(0px, 0px)");
+            GlowB.RenderTransform = TransformOperations.Parse(_auroraOn ? "translate(-28px, -16px)" : "translate(0px, 0px)");
+            GlowC.RenderTransform = TransformOperations.Parse(_auroraOn ? "translate(-20px, 26px)" : "translate(0px, 0px)");
+        }
+        catch { }
     }
 
     // ============================================================
@@ -288,57 +344,51 @@ public partial class AboutView : UserControl
     }
 
     // ============================================================
-    // 动画
+    // 入场编排：主视觉 → 字标逐字 → 标牌 → 元信息 → 成员卡逐张 → 操作区
     // ============================================================
     private async Task PlayAnimationAsync()
     {
-        // 1. 渐变横幅整卡浮入（光斑/图标环/胶囊一起动，不再瞬现）
-        Fade(BannerCard);
-        await Task.Delay(360);
+        // 1) 整卡浮入 + 极光开始漂移
+        Show(BannerCard);
+        StartAurora();
+        await Task.Delay(240);
 
-        // 2. 标题字母从左往右依次上浮
-        for (int i = 0; i < 4; i++)
+        // 2) 图标 → 标题字母逐字上浮
+        Show(AppIcon);
+        await Task.Delay(70);
+        foreach (var l in new[] { Letter0, Letter1, Letter2, Letter3 })
         {
-            var letter = this.FindControl<TextBlock>($"Letter{i}");
-            if (letter == null) continue;
-            letter.Opacity = 1;
-            letter.RenderTransform = TransformOperations.Parse("translateY(0px)");
-            await Task.Delay(90);
+            Show(l);
+            await Task.Delay(60);
         }
+        await Task.Delay(140);
 
-        // 3. 横幅内其余文字错峰
-        Fade(ChineseName);
-        await Task.Delay(120);
-        Fade(LineDesc);
-        Fade(AppIcon);
-        await Task.Delay(120);
-        Fade(LineVersion);
+        // 3) 副标题 / 标牌
+        Show(ChineseName, 0.72);
+        Show(LineDesc, 0.88);
+        await Task.Delay(90);
+        Show(BadgeRow);
+        await Task.Delay(150);
 
-        // 4. 元信息条（含「·」分隔点）→ 制作人员卡 → 按钮行 → 状态行
-        foreach (var target in new Control[]
-                 {
-                     MetaStrip,
-                     CreditsSection,
-                     ButtonRow,
-                     UpdateStatusText
-                 })
-        {
-            Fade(target);
-            await Task.Delay(140);
-        }
-    }
+        // 4) 元信息条
+        Show(MetaStrip, 0.8);
+        await Task.Delay(90);
 
-    private void Fade(Control c)
-    {
-        c.Opacity = GetTarget(c);
-        c.RenderTransform = TransformOperations.Parse("translateY(0px)");
-    }
+        // 5) 制作人员卡 → 三张成员卡依次浮起
+        Show(CreditsSection);
+        await Task.Delay(170);
+        Show(Profile0);
+        await Task.Delay(85);
+        Show(Profile1);
+        await Task.Delay(85);
+        Show(Profile2);
+        await Task.Delay(190);
 
-    private double GetTarget(Control c)
-    {
-        if (c.Name != null && _targetOpacity.TryGetValue(c.Name, out var v))
-            return v;
-        return 1.0;
+        // 6) 底部操作区
+        Show(ButtonRow);
+        await Task.Delay(110);
+        Show(UpdateStatusText, 0.6);
+        Show(FooterNote, 0.32);
     }
 
     // ============================================================

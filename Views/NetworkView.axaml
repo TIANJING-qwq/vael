@@ -130,7 +130,7 @@
                         <TextBlock Text="生效日期（可多选；全不选 = 每天）"
                                    FontSize="13"/>
                         <WrapPanel x:Name="ScheduleDaysPanel" Margin="0,2,0,2"/>
-                        <TextBlock Text="点击按钮可排除不想播放的星期（如周末）；修改后需点「保存设置」生效"
+                        <TextBlock Text="点亮的星期 = 当天播放；全不选 = 每天。改完点「保存设置」生效"
                                    FontSize="11" Opacity="0.5"
                                    TextWrapping="Wrap"/>
                     </StackPanel>

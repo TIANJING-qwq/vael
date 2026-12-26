@@ -48,7 +48,7 @@
                                 <TextBlock Text="测试版" FontSize="11" Foreground="Black" FontWeight="SemiBold" />
                             </Border>
                         </StackPanel>
-                        <TextBlock Text="校园网工具箱 · CCTV 直播 · 系统工具"
+                        <TextBlock Text="多功能 Windows 工具箱 · 小组件 · 系统优化"
                                    FontSize="13" Opacity="0.6" />
                     </StackPanel>
                 </StackPanel>
@@ -63,7 +63,7 @@
                         <TextBlock x:Name="UpdateCardTitle" Text="本次更新" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock x:Name="UpdateCardBody"
                                    FontSize="13" Opacity="0.75" TextWrapping="Wrap"
-                                   Text="• 更新前新增「请先关闭杀毒软件」确认弹窗 + 安装器提示页&#10;• 安装器可选安装路径（升级也能改目录）" />
+                                   Text="• 关于页全新设计：极光主视觉 + 逐字入场 + 悬停微交互&#10;• 修复关于页版本号/彩蛋颜色还原/检查更新入口 · 插件「已禁用」徽标 · 文案统一" />
                         <TextBlock Text="完整版本日志见「更新」页"
                                    FontSize="11" Opacity="0.45" />
                     </StackPanel>

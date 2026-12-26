@@ -25,6 +25,8 @@ public class PluginInfo : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsLoaded));
             OnPropertyChanged(nameof(ShowLoadedBadge));
             OnPropertyChanged(nameof(ShowFailedBadge));
+            OnPropertyChanged(nameof(ShowDisabledBadge));
+            OnPropertyChanged(nameof(ShowEnableButton));
         }
     }
 
@@ -38,6 +40,8 @@ public class PluginInfo : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsBuiltIn));
             OnPropertyChanged(nameof(ShowLoadedBadge));
             OnPropertyChanged(nameof(ShowFailedBadge));
+            OnPropertyChanged(nameof(ShowDisabledBadge));
+            OnPropertyChanged(nameof(ShowEnableButton));
             OnPropertyChanged(nameof(ShowBuiltInBadge));
         }
     }
@@ -46,7 +50,12 @@ public class PluginInfo : INotifyPropertyChanged
     // 显示用计算属性（避免 XAML 复杂绑定）
     // ============================================================
     public bool ShowLoadedBadge => _isLoaded && !_isBuiltIn;
-    public bool ShowFailedBadge => !_isLoaded && !_isBuiltIn;
+    /// <summary>加载失败（有错误信息）才显示「失败」；用户主动禁用不算失败</summary>
+    public bool ShowFailedBadge => !_isLoaded && !_isBuiltIn && !string.IsNullOrEmpty(ErrorMessage);
+    /// <summary>被用户禁用（没报错）→ 灰色「已禁用」</summary>
+    public bool ShowDisabledBadge => !_isLoaded && !_isBuiltIn && string.IsNullOrEmpty(ErrorMessage);
+    /// <summary>未加载的非内置插件都显示「启用」按钮</summary>
+    public bool ShowEnableButton => !_isLoaded && !_isBuiltIn;
     public bool ShowBuiltInBadge => _isBuiltIn;
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -79,6 +79,16 @@
                                                    FontSize="10"
                                                    Foreground="White"/>
                                     </Border>
+
+                                    <!-- 已禁用标签（用户主动禁用，不是失败） -->
+                                    <Border Background="#FF5A5A5A"
+                                            CornerRadius="10"
+                                            Padding="8,2"
+                                            IsVisible="{Binding ShowDisabledBadge}">
+                                        <TextBlock Text="已禁用"
+                                                   FontSize="10"
+                                                   Foreground="White"/>
+                                    </Border>
                                 </StackPanel>
 
                                 <TextBlock Text="{Binding Description}"
@@ -109,7 +119,7 @@
                                     <Button Content="启用"
                                             Padding="14,5"
                                             FontSize="12"
-                                            IsVisible="{Binding ShowFailedBadge}"
+                                            IsVisible="{Binding ShowEnableButton}"
                                             Click="Enable_Click"/>
                                 </StackPanel>
                             </StackPanel>
