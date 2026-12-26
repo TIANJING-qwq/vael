@@ -99,6 +99,12 @@ public partial class UpdateView : UserControl
     /// <summary>离线回退：内置版本日志（在线获取失败时显示）</summary>
     private static List<(string Tag, string Body)> FallbackChangelog { get; } = new()
     {
+        ("0.6.1", """
+            • 更新前新增「安装前请先关闭杀毒软件」确认弹窗：列出火绒退出/信任区步骤并显示当前安装目录，
+              勾选「我已关闭杀毒软件 / 已加入信任区」后才能点「继续安装」；取消则本次不下载不安装
+            • 安装器新增「安装前请先关闭杀毒软件」提示页（手动双击安装包时显示）
+            • 安装器现在始终显示「选择安装位置」页，可自选安装目录（升级时也能改路径）
+            """),
         ("0.6.0", """
             • 修复自动更新必失败：v0.5.9 安装器误加 AppMutex，安装器检测到 Vael 正在运行 →
               静默模式默认「取消」直接退出；已移除 AppMutex，启动安装器后本进程提前退出释放文件锁
@@ -174,6 +180,12 @@ public partial class UpdateView : UserControl
         UpdateService.Instance.DownloadProgressChanged += OnProgress;
         try
         {
+            if (!await MainWindow.ConfirmInstallBeforeUpdateAsync())
+            {
+                StatusText.Text = "已取消更新（请关闭杀毒软件后重试）";
+                return;
+            }
+
             var ok = await UpdateService.Instance.ForceLatestSetupAsync();
             if (!ok)
                 StatusText.Text = $"强制更新失败：{UpdateService.Instance.LastError ?? "未知错误"}";
@@ -209,6 +221,14 @@ public partial class UpdateView : UserControl
             }
 
             StatusText.Text = $"发现新版本 {UpdateService.Instance.LatestVersion}，开始下载…";
+
+            // ★ 安装（下载）前先提醒关闭杀毒软件，避免又被火绒隔离 SBtools.dll 导致回滚
+            if (!await MainWindow.ConfirmInstallBeforeUpdateAsync())
+            {
+                StatusText.Text = "已取消更新（请关闭杀毒软件后重试）";
+                return;
+            }
+
             // ★ 旧 bug：这里只调 InstallAsync（不下载任何东西），Windows 上永远"没反应"。
             //   正确流程：下载安装包（带进度显示），Windows 下下载完由安装器接管并自动重启。
             void OnProgress(int p) => StatusText.Text = $"下载中… {p}%";

@@ -63,7 +63,7 @@
                         <TextBlock x:Name="UpdateCardTitle" Text="本次更新" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock x:Name="UpdateCardBody"
                                    FontSize="13" Opacity="0.75" TextWrapping="Wrap"
-                                   Text="• 修复自动更新必失败（安装器 AppMutex 误拦）+ 更新可诊断&#10;• 修复 CCTV 定时播放生效日期不保存 · 网络假开关 · 自启开关互斥&#10;• 导航选中态/返回键修复 · 小组件开关与材质持久化 · 页标题统一" />
+                                   Text="• 更新前新增「请先关闭杀毒软件」确认弹窗 + 安装器提示页&#10;• 安装器可选安装路径（升级也能改目录）" />
                         <TextBlock Text="完整版本日志见「更新」页"
                                    FontSize="11" Opacity="0.45" />
                     </StackPanel>

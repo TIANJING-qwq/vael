@@ -1,0 +1,124 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ea="using:Avalonia.Animation.Easings"
+        x:Class="SBtools.Views.UpdateWarningDialog"
+        Title="安装前提示"
+        Width="520"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        ShowInTaskbar="False"
+        SystemDecorations="None"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent">
+
+    <Border x:Name="RootCard"
+            Background="{DynamicResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="26"
+            Margin="1"
+            PointerPressed="RootCard_PointerPressed">
+
+        <Border.Transitions>
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.22">
+                    <DoubleTransition.Easing>
+                        <ea:ExponentialEaseOut/>
+                    </DoubleTransition.Easing>
+                </DoubleTransition>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.28">
+                    <TransformOperationsTransition.Easing>
+                        <ea:BackEaseOut/>
+                    </TransformOperationsTransition.Easing>
+                </TransformOperationsTransition>
+            </Transitions>
+        </Border.Transitions>
+
+        <StackPanel Spacing="14">
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="⚠" FontSize="22" VerticalAlignment="Center"/>
+                <TextBlock Text="安装前请先关闭杀毒软件"
+                           FontSize="20"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+            </StackPanel>
+
+            <TextBlock TextWrapping="Wrap"
+                       FontSize="13"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="火绒等安全软件会把 SBtools.dll 误判为 HEUR:Trojan/Distool.a。安装过程中它一旦被隔离，更新就会失败并自动回滚，旧版本仍然保留。"/>
+
+            <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                    CornerRadius="8"
+                    Padding="14">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="请任选其一，然后勾选下方确认并点「继续安装」："
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Text="1. 暂时退出火绒：托盘右键火绒图标 → 退出"
+                               FontSize="13"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Text="2. 或把 Vael 加入火绒信任区：火绒 → 安全设置 → 信任区 → 添加文件夹"
+                               FontSize="13"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="PathText"
+                               FontSize="12"
+                               Opacity="0.6"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <CheckBox x:Name="AckBox"
+                      Content="我已关闭杀毒软件，或已将 Vael 目录加入信任区"
+                      FontSize="13"
+                      IsCheckedChanged="AckBox_Changed"/>
+
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="10"
+                        Margin="0,2,0,0">
+
+                <Button x:Name="CancelButton"
+                        Content="取消"
+                        Padding="20,8"
+                        MinWidth="96"
+                        CornerRadius="6"
+                        Click="CancelButton_Click"/>
+
+                <Button x:Name="ContinueButton"
+                        Content="继续安装"
+                        Padding="20,8"
+                        MinWidth="96"
+                        CornerRadius="6"
+                        FontWeight="SemiBold"
+                        IsEnabled="False"
+                        Click="ContinueButton_Click">
+                    <Button.Styles>
+                        <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="#FF0078D4"/>
+                            <Setter Property="Foreground" Value="White"/>
+                            <Setter Property="CornerRadius" Value="6"/>
+                        </Style>
+                        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="#FF106EBE"/>
+                            <Setter Property="Foreground" Value="White"/>
+                        </Style>
+                        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="#FF005A9E"/>
+                            <Setter Property="Foreground" Value="White"/>
+                        </Style>
+                        <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="#33888888"/>
+                            <Setter Property="Foreground" Value="#99FFFFFF"/>
+                        </Style>
+                    </Button.Styles>
+                </Button>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

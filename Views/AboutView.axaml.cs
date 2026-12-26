@@ -465,6 +465,14 @@ public partial class AboutView : UserControl
             }
 
             UpdateStatusText.Text = "正在下载更新...";
+
+            // ★ 安装前提醒关闭杀毒软件
+            if (!await MainWindow.ConfirmInstallBeforeUpdateAsync())
+            {
+                UpdateStatusText.Text = "已取消更新（请关闭杀毒软件后重试）";
+                return;
+            }
+
             var progress = new UpdateDownloadDialog();
             progress.Show(owner);
 

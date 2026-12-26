@@ -472,6 +472,26 @@ public partial class MainWindow : Window
     // ============================================================
     // ★ 后台自动更新流程（与手动「检查更新」分开）
     // ============================================================
+    /// <summary>
+    /// 安装（更新）前的杀毒软件提醒：火绒会误报并隔离 SBtools.dll → 安装回滚。
+    /// 仅在主窗口可见时弹出；隐藏/托盘运行时返回 true 保持全后台（不打扰）。
+    /// 返回 false = 用户取消本次更新。
+    /// </summary>
+    public static async Task<bool> ConfirmInstallBeforeUpdateAsync()
+    {
+        try
+        {
+            if (_instance == null || _instance._isHiddenToTray || !_instance.IsVisible) return true;
+            var dlg = new UpdateWarningDialog();
+            return await dlg.ShowDialog<bool>(_instance);
+        }
+        catch (Exception ex)
+        {
+            LogService.Log($"安装前提示异常: {ex.Message}", "更新");
+            return true;
+        }
+    }
+
     private async Task HandleAutoUpdateAsync(bool hasUpdate)
     {
         if (!hasUpdate) return;
@@ -503,6 +523,14 @@ public partial class MainWindow : Window
             }
 
             bool fullyAuto = hidden || (autoDownload && autoInstall);
+
+            // ★ 安装前先提醒关闭杀毒软件（仅窗口可见时弹；托盘/开机自启的后台更新保持全后台）
+            if (!hidden && !await ConfirmInstallBeforeUpdateAsync())
+            {
+                LogService.Log("用户取消了更新（安装前未确认关闭杀毒软件）", "更新");
+                return;
+            }
+
             var progress = fullyAuto ? null : new UpdateDownloadDialog();
             if (progress != null) progress.Show(this);
 
