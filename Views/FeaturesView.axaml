@@ -63,7 +63,7 @@
                         <TextBlock x:Name="UpdateCardTitle" Text="本次更新" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock x:Name="UpdateCardBody"
                                    FontSize="13" Opacity="0.75" TextWrapping="Wrap"
-                                   Text="• 修复开机自启小组件不恢复 · 触摸屏适配&#10;• 液态玻璃真折射材质回归（小组件 + Dock）&#10;• 自动更新全后台大修 · 杀软误报缓解" />
+                                   Text="• 修复自动更新必失败（安装器 AppMutex 误拦）+ 更新可诊断&#10;• 修复 CCTV 定时播放生效日期不保存 · 网络假开关 · 自启开关互斥&#10;• 导航选中态/返回键修复 · 小组件开关与材质持久化 · 页标题统一" />
                         <TextBlock Text="完整版本日志见「更新」页"
                                    FontSize="11" Opacity="0.45" />
                     </StackPanel>
