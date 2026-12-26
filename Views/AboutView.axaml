@@ -117,7 +117,7 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10"
                                         VerticalAlignment="Center">
-                                <TextBlock x:Name="LineVersion" Text="v0.6.3" FontSize="12" Opacity="0.6"/>
+                                <TextBlock x:Name="LineVersion" Text="v0.7.0" FontSize="12" Opacity="0.6"/>
                                 <Border Width="20" Height="20">
                                     <TextBlock Name="AppInfoChevron" Classes="glyph" Text="&#xE70D;"
                                                FontSize="11" HorizontalAlignment="Center"
