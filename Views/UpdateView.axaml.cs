@@ -139,6 +139,14 @@ public partial class UpdateView : UserControl
     /// <summary>离线回退：内置版本日志（在线获取失败时显示）</summary>
     private static List<(string Tag, string Body)> FallbackChangelog { get; } = new()
     {
+        ("0.10.0", """
+            • Aqua Dock 重写（参照 OpenDock, MIT）：raised-cosine 悬停放大 + 邻居让位、点击运行中应用=前台/最小化、启动弹跳、运行指示点、256px 大图标、高度贴合图标、Y 轴悬停
+            • 网页限制后台守护：主程序退出后仍监听 127.0.0.1:18899 提供拦截页（不再只剩代理服务器报错）；关闭限制自动退出
+            • 小组件右键菜单改用 MenuFlyout（ContextMenu 0×0 看不见）；菜单英文化
+            • 液态玻璃：修 SKSL SDF 高亮 bug + 全幅玻璃层 + 去 SCA；白边真因 = Win11 默认窗口描边 → DWMWA_BORDER_COLOR=NONE
+            • 小组件开关动画改用卡片内渐隐遮罩（不再露白底/透明方块）
+            • 骰子改 3×3 点数模型 + 抖动；17 个小组件图标改真 emoji 图标；新 Vael 图标 app.png + 多尺寸 app.ico
+            """),
         ("0.9.3", """
             • 液态玻璃真正修好：SKSL 圆角矩形 SDF 写错（内部整片 edge=1 → 全被提亮成灰白边），重写 SDF + 缩小折射/高光带；玻璃层改全幅（padding 挪到内容层）、去掉 SCA accent
             • 骰子改成真实 3×3 点数骰面模型 + 滚动抖动动画（不再只有数字在跳）

@@ -201,7 +201,7 @@
                         </Grid>
                         <TextBlock x:Name="UpdateCardBody"
                                    FontSize="12.5" Opacity="0.72" TextWrapping="Wrap" MaxLines="9"
-                                   Text="• 液态玻璃真正生效：修好 SKSL 圆角 SDF（不再灰白边）+ 全幅玻璃层&#10;• 骰子改成 3×3 点数模型 + 抖动动画 · 17 个小组件图标换成真图标 · 多语收尾"/>
+                                   Text="• Aqua Dock 重写（OpenDock 放大/切换/弹跳）· 新 Vael 图标&#10;• 网页限制后台守护：关程序后仍显示拦截页 · 小组件右键菜单/材质/关窗动画修复"/>
                     </StackPanel>
                 </Border>
 

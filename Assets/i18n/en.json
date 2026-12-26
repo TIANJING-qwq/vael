@@ -1958,5 +1958,6 @@
   "预览拦截页失败: {ex.Message}": "Failed to preview the block page: {ex.Message}",
   "（未设置）": "(not set)",
   "• 多语大补全：英文词典 977 → 1958 条，覆盖常见问题 / 系统优化 / 动态文案&#10;• 小组件材质重做：渐变玻璃卡片（云母/亚克力/液态玻璃）· 画廊卡片加宽": "• Big i18n expansion: English dictionary 977 → 1958 entries, covering FAQ / system optimization / dynamic text&#10;• Redesigned widget materials: gradient glass cards (Mica / Acrylic / Liquid glass) · wider gallery cards",
-  "• 液态玻璃真正生效：修好 SKSL 圆角 SDF（不再灰白边）+ 全幅玻璃层&#10;• 骰子改成 3×3 点数模型 + 抖动动画 · 17 个小组件图标换成真图标 · 多语收尾": "• Liquid glass actually works now: fixed the SKSL rounded-rect SDF (no more grey rim) + full-bleed glass layer&#10;• Real 3×3 pip dice model + shake animation · 17 widget icons replaced with real icons · i18n wrap-up"
+  "• 液态玻璃真正生效：修好 SKSL 圆角 SDF（不再灰白边）+ 全幅玻璃层&#10;• 骰子改成 3×3 点数模型 + 抖动动画 · 17 个小组件图标换成真图标 · 多语收尾": "• Liquid glass actually works now: fixed the SKSL rounded-rect SDF (no more grey rim) + full-bleed glass layer&#10;• Real 3×3 pip dice model + shake animation · 17 widget icons replaced with real icons · i18n wrap-up",
+  "• Aqua Dock 重写（OpenDock 放大/切换/弹跳）· 新 Vael 图标&#10;• 网页限制后台守护：关程序后仍显示拦截页 · 小组件右键菜单/材质/关窗动画修复": "• Aqua Dock rewritten (OpenDock magnification / window switching / bounce) · new Vael icon&#10;• Web-block helper keeps blocking after closing the app · widget context menu / material / close animation fixes"
 }
