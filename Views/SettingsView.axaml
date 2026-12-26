@@ -1,439 +1,484 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="SBtools.Views.SettingsView">
+    <UserControl.Styles>
+        <!-- 设置行卡片（播放器「设置」式：标题+说明在左，控件在右） -->
+        <Style Selector="Border.setRow">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,12"/>
+        </Style>
+        <Style Selector="TextBlock.setTitle">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.setDesc">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Opacity" Value="0.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Styles>
+
     <Grid>
     <ScrollViewer x:Name="SettingsScrollViewer">
-        <StackPanel Margin="24,20,24,24" Spacing="20" MaxWidth="700">
+        <StackPanel Margin="24,18,24,28" Spacing="12" MaxWidth="820" HorizontalAlignment="Stretch">
 
-            <StackPanel Spacing="4" Margin="0,0,0,4">
+            <!-- 页头 -->
+            <StackPanel Spacing="2" Margin="0,2,0,2">
                 <TextBlock Text="设置" FontSize="28" FontWeight="Bold" />
                 <TextBlock Text="所有开关即改即生效，自动保存" FontSize="13" Opacity="0.6" />
             </StackPanel>
 
-            <!-- 网络认证 -->
-            <TextBlock Text="网络认证" FontSize="16" FontWeight="SemiBold"/>
-            <StackPanel Spacing="10">
-                <TextBlock Text="用户名" FontSize="13"/>
-                <TextBox x:Name="UsernameBox" Watermark="请输入校园网账号"/>
+            <TabControl x:Name="SettingsTabs">
 
-                <TextBlock Text="密码" FontSize="13" Margin="0,8,0,0"/>
-                <TextBox x:Name="PasswordBox" PasswordChar="*" Watermark="请输入密码"/>
+                <!-- ==================== 常规 ==================== -->
+                <TabItem Header="常规">
+                    <StackPanel Spacing="8" Margin="0,10,0,0">
 
-                <Button Content="保存凭据"
-                        HorizontalAlignment="Left"
-                        Padding="20,8"
-                        Margin="0,8,0,0"
-                        Click="SaveCredentials_Click"/>
-            </StackPanel>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="开机自启动" />
+                                    <TextBlock Classes="setDesc" Text="登录系统后自动启动 Vael" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="AutoStartSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="AutoStartSwitch_Changed" />
+                            </Grid>
+                        </Border>
 
-            <!-- 主题 -->
-            <TextBlock Text="主题" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0"/>
-            <StackPanel Spacing="10">
-                <TextBlock Text="外观模式" FontSize="13"/>
-                <ComboBox x:Name="ThemeModeComboBox"
-                          Width="220"
-                          HorizontalAlignment="Left"
-                          SelectionChanged="ThemeModeComboBox_SelectionChanged">
-                    <ComboBoxItem Content="浅色"/>
-                    <ComboBoxItem Content="深色"/>
-                    <ComboBoxItem Content="跟随系统"/>
-                </ComboBox>
-            </StackPanel>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="自启动时隐藏到托盘" />
+                                    <TextBlock Classes="setDesc" Text="开机后不显示主窗口，仅在托盘中运行" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="AutoStartMinimizedSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="AutoStartMinimizedSwitch_Changed" />
+                            </Grid>
+                        </Border>
 
-            <!-- 窗口材质 -->
-            <TextBlock Text="窗口材质" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0"/>
-            <StackPanel Spacing="10">
-                <TextBlock Text="窗口背景效果" FontSize="13"/>
-                <ComboBox x:Name="WindowBackdropComboBox"
-                          Width="280"
-                          HorizontalAlignment="Left"
-                          SelectionChanged="WindowBackdropComboBox_SelectionChanged">
-                    <ComboBoxItem Content="云母（Win11 推荐）"/>
-                    <ComboBoxItem Content="亚克力（实时模糊）"/>
-                    <ComboBoxItem Content="无（不透明）"/>
-                </ComboBox>
-                <TextBlock Text="云母/亚克力仅在深色模式下生效，浅色模式自动回退到不透明"
-                           FontSize="11" Opacity="0.5"
-                           TextWrapping="Wrap"/>
-            </StackPanel>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="以管理员身份启动" />
+                                    <TextBlock Classes="setDesc" Text="通过最高权限计划任务实现：登录时自动以管理员运行、免 UAC 确认" />
+                                    <TextBlock x:Name="AdminStartStatusText" Classes="setDesc" Text="" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="AdminStartSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="AdminStartSwitch_Changed" />
+                            </Grid>
+                        </Border>
 
-            <!-- 点击音效 -->
-            <TextBlock Text="点击音效" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0"/>
-            <StackPanel Spacing="10">
-                <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Spacing="2">
-                        <TextBlock Text="启用点击音效" FontSize="13"/>
-                        <TextBlock Text="点击任意控件时播放音效"
-                                   FontSize="11" Opacity="0.5"/>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="启动动画" />
+                                    <TextBlock Classes="setDesc" Text="每次启动主程序时播放开场动画" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="StartupAnimationSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="StartupAnimationSwitch_Changed" />
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="关闭时直接最小化到托盘" />
+                                    <TextBlock Classes="setDesc" Text="不再弹出询问对话框" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="MinTraySwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="MinTraySwitch_Changed" />
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <StackPanel Spacing="8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="setTitle" Text="图库位置" />
+                                    <TextBlock Classes="setDesc" Text="图库资源（bili.zip）会下载并保存到该目录。修改后需要重新下载。" />
+                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBox Grid.Column="0" x:Name="GalleryPathBox" IsReadOnly="True"
+                                             Watermark="默认路径" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
+                                        <Button Content="浏览..." Padding="12,6" Click="BrowseGalleryPath_Click" />
+                                        <Button Content="打开" Padding="12,6" Click="OpenGalleryPath_Click" />
+                                        <Button Content="重置" Padding="12,6" Click="ResetGalleryPath_Click" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="1"
-                                  x:Name="ClickSoundSwitch"
-                                  IsCheckedChanged="ClickSoundSwitch_Changed"/>
-                </Grid>
+                </TabItem>
 
-                <Grid ColumnDefinitions="*,Auto,60">
-                    <TextBlock Grid.Column="0"
-                               Text="音量"
-                               FontSize="13"
-                               VerticalAlignment="Center"/>
-                    <Slider Grid.Column="1"
-                            x:Name="ClickSoundVolumeSlider"
-                            Width="200"
-                            Minimum="0" Maximum="100"
-                            Value="80"
-                            VerticalAlignment="Center"
-                            ValueChanged="ClickSoundVolumeSlider_ValueChanged"/>
-                    <TextBlock Grid.Column="2"
-                               x:Name="ClickSoundVolumeText"
-                               Text="80"
-                               FontSize="13"
-                               HorizontalAlignment="Right"
-                               VerticalAlignment="Center"/>
-                </Grid>
+                <!-- ==================== 外观 ==================== -->
+                <TabItem Header="外观">
+                    <StackPanel Spacing="8" Margin="0,10,0,0">
 
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0"
-                               Text="音效文件"
-                               FontSize="13"
-                               VerticalAlignment="Center"/>
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                Spacing="8">
-                        <ComboBox x:Name="ClickSoundFileComboBox"
-                                  Width="220"
-                                  SelectionChanged="ClickSoundFileComboBox_SelectionChanged"/>
-                        <Button Content="刷新"
-                                Padding="12,6"
-                                Click="RefreshSounds_Click"/>
-                        <Button Content="试听"
-                                Padding="12,6"
-                                Click="PreviewSound_Click"/>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="外观模式" />
+                                    <TextBlock Classes="setDesc" Text="浅色 / 深色 / 跟随系统" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" x:Name="ThemeModeComboBox" Width="200"
+                                          VerticalAlignment="Center" Margin="12,0,0,0"
+                                          SelectionChanged="ThemeModeComboBox_SelectionChanged">
+                                    <ComboBoxItem Content="浅色" />
+                                    <ComboBoxItem Content="深色" />
+                                    <ComboBoxItem Content="跟随系统" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="窗口材质" />
+                                    <TextBlock Classes="setDesc" Text="云母 / 亚克力仅在深色模式下生效，浅色模式自动回退到不透明" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" x:Name="WindowBackdropComboBox" Width="230"
+                                          VerticalAlignment="Center" Margin="12,0,0,0"
+                                          SelectionChanged="WindowBackdropComboBox_SelectionChanged">
+                                    <ComboBoxItem Content="云母（Win11 推荐）" />
+                                    <ComboBoxItem Content="亚克力（实时模糊）" />
+                                    <ComboBoxItem Content="无（不透明）" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+
                     </StackPanel>
-                </Grid>
+                </TabItem>
 
-                <TextBlock x:Name="SoundsHintText"
-                           FontSize="11" Opacity="0.5"
-                           TextWrapping="Wrap"
-                           Text="把 .wav 文件放到程序目录的 Sounds\ 文件夹，点「刷新」即可看到"/>
-            </StackPanel>
+                <!-- ==================== 音效 ==================== -->
+                <TabItem Header="音效">
+                    <StackPanel Spacing="8" Margin="0,10,0,0">
 
-                        <!-- ★ 图库位置 -->
-            <TextBlock Text="图库位置" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0"/>
-            <StackPanel Spacing="10">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBox Grid.Column="0"
-                             x:Name="GalleryPathBox"
-                             IsReadOnly="True"
-                             Watermark="默认路径"/>
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                Margin="8,0,0,0">
-                        <Button Content="浏览..."
-                                Padding="14,6"
-                                Click="BrowseGalleryPath_Click"/>
-                        <Button Content="打开"
-                                Padding="14,6"
-                                Click="OpenGalleryPath_Click"/>
-                        <Button Content="重置"
-                                Padding="14,6"
-                                Click="ResetGalleryPath_Click"/>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="启用点击音效" />
+                                    <TextBlock Classes="setDesc" Text="点击任意控件时播放音效" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="ClickSoundSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="ClickSoundSwitch_Changed" />
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="音量" />
+                                    <TextBlock Classes="setDesc" Text="点击音效的播放音量（0-100）" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                                            VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Slider x:Name="ClickSoundVolumeSlider" Width="180"
+                                            Minimum="0" Maximum="100" Value="80"
+                                            VerticalAlignment="Center"
+                                            ValueChanged="ClickSoundVolumeSlider_ValueChanged" />
+                                    <TextBlock x:Name="ClickSoundVolumeText" Text="80" FontSize="13"
+                                               Width="28" TextAlignment="Right"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <StackPanel Spacing="8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="setTitle" Text="音效文件" />
+                                    <TextBlock Classes="setDesc" Text="把 .wav 文件放到程序目录的 Sounds\ 文件夹，点「刷新」即可看到" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <ComboBox x:Name="ClickSoundFileComboBox" Width="240"
+                                              SelectionChanged="ClickSoundFileComboBox_SelectionChanged" />
+                                    <Button Content="刷新" Padding="12,6" Click="RefreshSounds_Click" />
+                                    <Button Content="试听" Padding="12,6" Click="PreviewSound_Click" />
+                                </StackPanel>
+                                <TextBlock x:Name="SoundsHintText" Classes="setDesc" Text="把 .wav 文件放到程序目录的 Sounds\ 文件夹，点「刷新」即可看到" />
+                            </StackPanel>
+                        </Border>
+
                     </StackPanel>
-                </Grid>
-                <TextBlock Text="图库资源（bili.zip）会下载并保存到该目录。修改后需要重新下载。"
-                           FontSize="11" Opacity="0.5"
-                           TextWrapping="Wrap"/>
-            </StackPanel>
-            <!-- 更新 -->
-            <TextBlock Text="更新" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0"/>
-            <StackPanel Spacing="10">
-                <TextBlock Text="下载更新时使用的代理" FontSize="13"/>
-                <ComboBox x:Name="UpdateProxyComboBox"
-                          Width="280"
-                          HorizontalAlignment="Left"
-                          SelectionChanged="UpdateProxyComboBox_SelectionChanged">
-                    <ComboBoxItem Content="直连（不使用代理）"/>
-                    <ComboBoxItem Content="gh-proxy.com"/>
-                    <ComboBoxItem Content="gh-proxy.org"/>
-                    <ComboBoxItem Content="v4.gh-proxy.org"/>
-                    <ComboBoxItem Content="v6.gh-proxy.org"/>
-                </ComboBox>
+                </TabItem>
 
-                <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Spacing="2">
-                        <TextBlock Text="自动下载更新" FontSize="13"/>
-                        <TextBlock Text="检测到新版本后直接下载；关闭则先弹窗询问"
-                                   FontSize="11" Opacity="0.5"/>
+                <!-- ==================== 更新 ==================== -->
+                <TabItem Header="更新">
+                    <StackPanel Spacing="8" Margin="0,10,0,0">
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="下载更新时使用的代理" />
+                                    <TextBlock Classes="setDesc" Text="GitHub 直连较慢时可切换为镜像代理" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" x:Name="UpdateProxyComboBox" Width="200"
+                                          VerticalAlignment="Center" Margin="12,0,0,0"
+                                          SelectionChanged="UpdateProxyComboBox_SelectionChanged">
+                                    <ComboBoxItem Content="直连（不使用代理）" />
+                                    <ComboBoxItem Content="gh-proxy.com" />
+                                    <ComboBoxItem Content="gh-proxy.org" />
+                                    <ComboBoxItem Content="v4.gh-proxy.org" />
+                                    <ComboBoxItem Content="v6.gh-proxy.org" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="自动下载更新" />
+                                    <TextBlock Classes="setDesc" Text="检测到新版本后直接下载；关闭则先弹窗询问" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="AutoDownloadSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="AutoDownloadSwitch_Changed" />
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="自动安装更新" />
+                                    <TextBlock Classes="setDesc" Text="下载完成后静默替换并重启；关闭则先弹窗询问" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="AutoInstallSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="AutoInstallSwitch_Changed" />
+                            </Grid>
+                        </Border>
+
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="1"
-                                  x:Name="AutoDownloadSwitch"
-                                  IsCheckedChanged="AutoDownloadSwitch_Changed"/>
-                </Grid>
+                </TabItem>
 
-                <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Spacing="2">
-                        <TextBlock Text="自动安装更新" FontSize="13"/>
-                        <TextBlock Text="下载完成后静默替换并重启；关闭则先弹窗询问"
-                                   FontSize="11" Opacity="0.5"/>
+                <!-- ==================== 网络 ==================== -->
+                <TabItem Header="网络">
+                    <StackPanel Spacing="8" Margin="0,10,0,0">
+
+                        <Border Classes="setRow">
+                            <StackPanel Spacing="8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="setTitle" Text="校园网账号" />
+                                    <TextBlock Classes="setDesc" Text="用于断网自动认证；密码以加密形式保存" />
+                                </StackPanel>
+                                <TextBox x:Name="UsernameBox" Watermark="请输入校园网账号" />
+                                <TextBox x:Name="PasswordBox" PasswordChar="*" Watermark="请输入密码" />
+                                <Button Content="保存凭据" HorizontalAlignment="Left" Padding="20,8"
+                                        Click="SaveCredentials_Click" />
+                            </StackPanel>
+                        </Border>
+
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="1"
-                                  x:Name="AutoInstallSwitch"
-                                  IsCheckedChanged="AutoInstallSwitch_Changed"/>
-                </Grid>
-            </StackPanel>
+                </TabItem>
 
-            <!-- 通知 -->
-            <TextBlock Text="通知" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0"/>
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="新通知到达时自动折叠堆叠" FontSize="13"/>
-                    <TextBlock Text="多条通知时只显示最新一条，其余收起"
-                               FontSize="11" Opacity="0.5"/>
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1"
-                              x:Name="AutoCollapseSwitch"
-                              IsCheckedChanged="AutoCollapseSwitch_Changed"/>
-            </Grid>
+                <!-- ==================== 通知与联动 ==================== -->
+                <TabItem Header="通知与联动">
+                    <StackPanel Spacing="8" Margin="0,10,0,0">
 
-            <!-- 插件联动 -->
-            <TextBlock Text="插件联动" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0"/>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="新通知到达时自动折叠堆叠" />
+                                    <TextBlock Classes="setDesc" Text="多条通知时只显示最新一条，其余收起" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="AutoCollapseSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="AutoCollapseSwitch_Changed" />
+                            </Grid>
+                        </Border>
 
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="收到插件通知时执行自动动作" FontSize="13"/>
-                    <TextBlock Text="打开多个浏览器窗口 + 音量保持"
-                               FontSize="11" Opacity="0.5"/>
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1"
-                              x:Name="AutoActionSwitch"
-                              IsCheckedChanged="AutoActionSwitch_Changed"/>
-            </Grid>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="收到插件通知时执行自动动作" />
+                                    <TextBlock Classes="setDesc" Text="打开多个浏览器窗口 + 音量保持" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="AutoActionSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="AutoActionSwitch_Changed" />
+                            </Grid>
+                        </Border>
 
-            <StackPanel Spacing="10">
-                <TextBlock Text="自动打开的 URL" FontSize="13"/>
-                <TextBox x:Name="AutoActionUrlBox"
-                         Watermark="https://..."
-                         LostFocus="AutoActionUrlBox_LostFocus"/>
+                        <Border Classes="setRow">
+                            <StackPanel Spacing="8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="setTitle" Text="自动打开的 URL" />
+                                    <TextBlock Classes="setDesc" Text="收到插件通知时自动打开的网页" />
+                                </StackPanel>
+                                <TextBox x:Name="AutoActionUrlBox" Watermark="https://..."
+                                         LostFocus="AutoActionUrlBox_LostFocus" />
+                            </StackPanel>
+                        </Border>
 
-                <Grid ColumnDefinitions="*,140">
-                    <TextBlock Grid.Column="0"
-                               Text="打开窗口数量"
-                               FontSize="13"
-                               VerticalAlignment="Center"/>
-                    <NumericUpDown Grid.Column="1"
-                                   x:Name="AutoActionCountBox"
-                                   Minimum="1" Maximum="50"
-                                   Increment="1"
-                                   FormatString="0"
-                                   ValueChanged="AutoActionCountBox_ValueChanged"/>
-                </Grid>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,140">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="打开窗口数量" />
+                                    <TextBlock Classes="setDesc" Text="自动动作打开的窗口个数" />
+                                </StackPanel>
+                                <NumericUpDown Grid.Column="1" x:Name="AutoActionCountBox"
+                                               Minimum="1" Maximum="50" Increment="1" FormatString="0"
+                                               ValueChanged="AutoActionCountBox_ValueChanged" />
+                            </Grid>
+                        </Border>
 
-                <Grid ColumnDefinitions="*,140">
-                    <TextBlock Grid.Column="0"
-                               Text="打开间隔（毫秒）"
-                               FontSize="13"
-                               VerticalAlignment="Center"/>
-                    <NumericUpDown Grid.Column="1"
-                                   x:Name="AutoActionIntervalBox"
-                                   Minimum="100" Maximum="3000"
-                                   Increment="50"
-                                   FormatString="0"
-                                   ValueChanged="AutoActionIntervalBox_ValueChanged"/>
-                </Grid>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,140">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="打开间隔（毫秒）" />
+                                    <TextBlock Classes="setDesc" Text="每个窗口之间的等待时间" />
+                                </StackPanel>
+                                <NumericUpDown Grid.Column="1" x:Name="AutoActionIntervalBox"
+                                               Minimum="100" Maximum="3000" Increment="50" FormatString="0"
+                                               ValueChanged="AutoActionIntervalBox_ValueChanged" />
+                            </Grid>
+                        </Border>
 
-                <Grid ColumnDefinitions="*,140">
-                    <TextBlock Grid.Column="0"
-                               Text="目标音量（0-100）"
-                               FontSize="13"
-                               VerticalAlignment="Center"/>
-                    <NumericUpDown Grid.Column="1"
-                                   x:Name="AutoActionVolumeBox"
-                                   Minimum="0" Maximum="100"
-                                   Increment="5"
-                                   FormatString="0"
-                                   ValueChanged="AutoActionVolumeBox_ValueChanged"/>
-                </Grid>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,140">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="目标音量（0-100）" />
+                                    <TextBlock Classes="setDesc" Text="自动动作期间把系统音量调到该值" />
+                                </StackPanel>
+                                <NumericUpDown Grid.Column="1" x:Name="AutoActionVolumeBox"
+                                               Minimum="0" Maximum="100" Increment="5" FormatString="0"
+                                               ValueChanged="AutoActionVolumeBox_ValueChanged" />
+                            </Grid>
+                        </Border>
 
-                <Grid ColumnDefinitions="*,140">
-                    <TextBlock Grid.Column="0"
-                               Text="音量保持时间（秒）"
-                               FontSize="13"
-                               VerticalAlignment="Center"/>
-                    <NumericUpDown Grid.Column="1"
-                                   x:Name="AutoActionHoldBox"
-                                   Minimum="0" Maximum="600"
-                                   Increment="5"
-                                   FormatString="0"
-                                   ValueChanged="AutoActionHoldBox_ValueChanged"/>
-                </Grid>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,140">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="音量保持时间（秒）" />
+                                    <TextBlock Classes="setDesc" Text="保持目标音量多久后恢复" />
+                                </StackPanel>
+                                <NumericUpDown Grid.Column="1" x:Name="AutoActionHoldBox"
+                                               Minimum="0" Maximum="600" Increment="5" FormatString="0"
+                                               ValueChanged="AutoActionHoldBox_ValueChanged" />
+                            </Grid>
+                        </Border>
 
-                <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Spacing="2">
-                        <TextBlock Text="显示置顶遮罩" FontSize="13"/>
-                        <TextBlock Text="执行时右上角遮罩挡住关闭按钮"
-                                   FontSize="11" Opacity="0.5"/>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="显示置顶遮罩" />
+                                    <TextBlock Classes="setDesc" Text="执行时右上角遮罩挡住关闭按钮" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="OverlaySwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="OverlaySwitch_Changed" />
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,140">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="遮罩显示时间（秒）" />
+                                    <TextBlock Classes="setDesc" Text="置顶遮罩持续显示的时间" />
+                                </StackPanel>
+                                <NumericUpDown Grid.Column="1" x:Name="OverlaySecondsBox"
+                                               Minimum="1" Maximum="300" Increment="1" FormatString="0"
+                                               ValueChanged="OverlaySecondsBox_ValueChanged" />
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="启用密码确认框" />
+                                    <TextBlock Classes="setDesc" Text="收到插件通知时弹出密码框，输入正确密码可取消" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="PasswordPromptSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="PasswordPromptSwitch_Changed" />
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,140">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="倒计时（秒）" />
+                                    <TextBlock Classes="setDesc" Text="密码确认框的倒计时时长" />
+                                </StackPanel>
+                                <NumericUpDown Grid.Column="1" x:Name="PasswordPromptSecondsBox"
+                                               Minimum="3" Maximum="120" Increment="1" FormatString="0"
+                                               ValueChanged="PasswordPromptSecondsBox_ValueChanged" />
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,220">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="取消密码" />
+                                    <TextBlock Classes="setDesc" Text="输入该密码可取消密码确认框" />
+                                </StackPanel>
+                                <TextBox Grid.Column="1" x:Name="PasswordPromptPasswordBox"
+                                         Watermark="1145" FontSize="13"
+                                         LostFocus="PasswordPromptPasswordBox_LostFocus" />
+                            </Grid>
+                        </Border>
+
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="1"
-                                  x:Name="OverlaySwitch"
-                                  IsCheckedChanged="OverlaySwitch_Changed"/>
-                </Grid>
+                </TabItem>
 
-                <Grid ColumnDefinitions="*,140">
-                    <TextBlock Grid.Column="0"
-                               Text="遮罩显示时间（秒）"
-                               FontSize="13"
-                               VerticalAlignment="Center"/>
-                    <NumericUpDown Grid.Column="1"
-                                   x:Name="OverlaySecondsBox"
-                                   Minimum="1" Maximum="300"
-                                   Increment="1"
-                                   FormatString="0"
-                                   ValueChanged="OverlaySecondsBox_ValueChanged"/>
-                </Grid>
-                                <!-- ★ 密码确认框 -->
-                <TextBlock Text="密码确认框"
-                           FontSize="14"
-                           FontWeight="SemiBold"
-                           Margin="0,16,0,0"/>
+                <!-- ==================== 安全 ==================== -->
+                <TabItem Header="安全">
+                    <StackPanel Spacing="8" Margin="0,10,0,0">
 
-                <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Spacing="2">
-                        <TextBlock Text="启用密码确认" FontSize="13"/>
-                        <TextBlock Text="收到插件通知时弹出密码框，输入正确密码可取消"
-                                   FontSize="11" Opacity="0.5"/>
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="退出时验证安全码" />
+                                    <TextBlock Classes="setDesc" Text="开启后，点击「退出」按钮需输入安全码" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="QuitPasswordSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="QuitPasswordSwitch_Changed" />
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <StackPanel x:Name="QuitPasswordSetPanel" Spacing="8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="setTitle" Text="退出安全码" />
+                                    <TextBlock Classes="setDesc" Text="留空表示不使用安全码；修改或清除前需要验证当前安全码" />
+                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBox Grid.Column="0" x:Name="QuitPasswordBox"
+                                             PasswordChar="●" Watermark="设置退出安全码" FontSize="13" />
+                                    <Button Grid.Column="1" Content="保存" Padding="16,6" Margin="8,0,0,0"
+                                            Click="SaveQuitPassword_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="setRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="setTitle" Text="更改设置需要安全码" />
+                                    <TextBlock Classes="setDesc" Text="开启后，每次进入本页需先输入安全码才能修改任何选项（仅在已开启并设置上面的安全码时生效）" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="ProtectSettingsSwitch"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              IsCheckedChanged="ProtectSettingsSwitch_Changed" />
+                            </Grid>
+                        </Border>
+
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="1"
-                                  x:Name="PasswordPromptSwitch"
-                                  IsCheckedChanged="PasswordPromptSwitch_Changed"/>
-                </Grid>
+                </TabItem>
 
-                <Grid ColumnDefinitions="*,140">
-                    <TextBlock Grid.Column="0"
-                               Text="倒计时（秒）"
-                               FontSize="13"
-                               VerticalAlignment="Center"/>
-                    <NumericUpDown Grid.Column="1"
-                                   x:Name="PasswordPromptSecondsBox"
-                                   Minimum="3" Maximum="120"
-                                   Increment="1"
-                                   FormatString="0"
-                                   ValueChanged="PasswordPromptSecondsBox_ValueChanged"/>
-                </Grid>
+            </TabControl>
 
-                <Grid ColumnDefinitions="*,200">
-                    <TextBlock Grid.Column="0"
-                               Text="取消密码"
-                               FontSize="13"
-                               VerticalAlignment="Center"/>
-                    <TextBox Grid.Column="1"
-                             x:Name="PasswordPromptPasswordBox"
-                             Watermark="1145"
-                             FontSize="13"
-                             LostFocus="PasswordPromptPasswordBox_LostFocus"/>
-                </Grid>
-            </StackPanel>
-
-            <!-- 程序选项 -->
-            <TextBlock Text="程序选项" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0"/>
-
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="开机自启动" FontSize="13"/>
-                    <TextBlock Text="登录系统后自动启动Vael"
-                               FontSize="11" Opacity="0.5"/>
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1"
-                              x:Name="AutoStartSwitch"
-                              IsCheckedChanged="AutoStartSwitch_Changed"/>
-            </Grid>
-
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="自启动时隐藏到托盘" FontSize="13"/>
-                    <TextBlock Text="开机后不显示主窗口，仅在托盘中运行"
-                               FontSize="11" Opacity="0.5"/>
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1"
-                              x:Name="AutoStartMinimizedSwitch"
-                              IsCheckedChanged="AutoStartMinimizedSwitch_Changed"/>
-            </Grid>
-
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="以管理员身份启动" FontSize="13"/>
-                    <TextBlock Text="通过最高权限计划任务实现：登录时自动以管理员运行、免 UAC 确认"
-                               FontSize="11" Opacity="0.5" TextWrapping="Wrap"/>
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1"
-                              x:Name="AdminStartSwitch"
-                              IsCheckedChanged="AdminStartSwitch_Changed"/>
-            </Grid>
-
-            <TextBlock x:Name="AdminStartStatusText" FontSize="11" Opacity="0.5" TextWrapping="Wrap" />
-
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="启动动画" FontSize="13"/>
-                    <TextBlock Text="每次启动主程序时播放开场动画"
-                               FontSize="11" Opacity="0.5"/>
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1"
-                              x:Name="StartupAnimationSwitch"
-                              IsCheckedChanged="StartupAnimationSwitch_Changed"/>
-            </Grid>
-
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="关闭时直接最小化到托盘" FontSize="13"/>
-                    <TextBlock Text="不再弹出询问对话框"
-                               FontSize="11" Opacity="0.5"/>
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1"
-                              x:Name="MinTraySwitch"
-                              IsCheckedChanged="MinTraySwitch_Changed"/>
-            </Grid>
-                        <!-- ★ 退出安全码 -->
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="退出时验证安全码" FontSize="13"/>
-                    <TextBlock Text="开启后，点击「退出」按钮需输入安全码"
-                               FontSize="11" Opacity="0.5"/>
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1"
-                              x:Name="QuitPasswordSwitch"
-                              IsCheckedChanged="QuitPasswordSwitch_Changed"/>
-            </Grid>
-
-            <StackPanel x:Name="QuitPasswordSetPanel" Spacing="10">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBox Grid.Column="0"
-                             x:Name="QuitPasswordBox"
-                             PasswordChar="●"
-                             Watermark="设置退出安全码"
-                             FontSize="13"/>
-                    <Button Grid.Column="1"
-                            Content="保存"
-                            Padding="16,6"
-                            Margin="8,0,0,0"
-                            Click="SaveQuitPassword_Click"/>
-                </Grid>
-                <TextBlock Text="留空表示不使用安全码"
-                           FontSize="11" Opacity="0.5"/>
-            </StackPanel>
-
-            <!-- ★ 更改设置需要安全码（依赖上面的安全码） -->
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="更改设置需要安全码" FontSize="13"/>
-                    <TextBlock Text="开启后，每次进入本页需先输入安全码才能修改任何选项（仅在已开启并设置上面的安全码时生效）"
-                               FontSize="11" Opacity="0.5" TextWrapping="Wrap"/>
-                </StackPanel>
-                <ToggleSwitch Grid.Column="1"
-                              x:Name="ProtectSettingsSwitch"
-                              IsCheckedChanged="ProtectSettingsSwitch_Changed"/>
-            </Grid>
-
-            <Border Height="24"/>
         </StackPanel>
     </ScrollViewer>
 

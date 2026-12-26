@@ -4,35 +4,69 @@
              x:Class="SBtools.Views.AboutView">
 
     <UserControl.Styles>
-        <!-- 成员卡：悬停轻抬（CubicEaseOut，无过冲） -->
-        <Style Selector="Border.member">
-            <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="RenderTransform" Value="translateY(0px)"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24">
-                        <TransformOperationsTransition.Easing>
-                            <ea:CubicEaseOut/>
-                        </TransformOperationsTransition.Easing>
-                    </TransformOperationsTransition>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Border.member:pointerover">
-            <Setter Property="Background" Value="#12FFFFFF"/>
-            <Setter Property="RenderTransform" Value="translateY(-4px)"/>
+        <!-- 信息行卡片（播放器「关于」式列表） -->
+        <Style Selector="Border.row">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="ClipToBounds" Value="True"/>
         </Style>
 
-        <!-- 头像：悬停放大 + 光晕 -->
-        <Style Selector="Border.avatar">
-            <Setter Property="BorderThickness" Value="2"/>
+        <!-- 可展开行的标题区：悬停微亮 -->
+        <Style Selector="Border.rowHead">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="Border.rowHead:pointerover">
+            <Setter Property="Background" Value="#0FFFFFFF"/>
+        </Style>
+
+        <!-- 蓝色文字链接 -->
+        <Style Selector="Button.link">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="2,2"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#5AB0FF"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#8CCBFF"/>
+        </Style>
+        <Style Selector="Button.link:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#3A8FD0"/>
+        </Style>
+
+        <!-- 行内小按钮（打开文件夹/检查更新） -->
+        <Style Selector="Button.rowBtn">
+            <Setter Property="Padding" Value="12,5"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+
+        <!-- 行内图标（Segoe Fluent Icons） -->
+        <Style Selector="TextBlock.glyph">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons,Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Opacity" Value="0.75"/>
+        </Style>
+
+        <!-- 头像悬停光晕（制作人员） -->
+        <Style Selector="Border.smallAvatar">
+            <Setter Property="BorderThickness" Value="1.5"/>
             <Setter Property="BorderBrush" Value="#3DFFFFFF"/>
-            <Setter Property="BoxShadow" Value="0 4 16 rgba(0,0,0,0.35)"/>
             <Setter Property="RenderTransform" Value="scale(1)"/>
             <Setter Property="Transitions">
                 <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24">
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22">
                         <TransformOperationsTransition.Easing>
                             <ea:CubicEaseOut/>
                         </TransformOperationsTransition.Easing>
@@ -40,280 +74,194 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Border.avatar:pointerover">
+        <Style Selector="Border.smallAvatar:pointerover">
             <Setter Property="BorderBrush" Value="#A6FFFFFF"/>
-            <Setter Property="BoxShadow" Value="0 6 24 rgba(90,170,255,0.45)"/>
-            <Setter Property="RenderTransform" Value="scale(1.06)"/>
-        </Style>
-
-        <!-- 玻璃胶囊（放在深色主视觉上） -->
-        <Style Selector="Border.pill">
-            <Setter Property="Background" Value="#1FFFFFFF"/>
-            <Setter Property="BorderBrush" Value="#33FFFFFF"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="999"/>
-            <Setter Property="Padding" Value="11,4"/>
-        </Style>
-
-        <!-- 角色标签 -->
-        <Style Selector="Border.role">
-            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="9,2"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-        </Style>
-
-        <!-- 极光：6s 无缝往返漂移 -->
-        <Style Selector="Border.glow">
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:6">
-                        <TransformOperationsTransition.Easing>
-                            <ea:SineEaseInOut/>
-                        </TransformOperationsTransition.Easing>
-                    </TransformOperationsTransition>
-                </Transitions>
-            </Setter>
-        </Style>
-
-        <!-- 按钮：悬停轻抬 -->
-        <Style Selector="Button.lift">
-            <Setter Property="RenderTransform" Value="translateY(0px)"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2">
-                        <TransformOperationsTransition.Easing>
-                            <ea:CubicEaseOut/>
-                        </TransformOperationsTransition.Easing>
-                    </TransformOperationsTransition>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.lift:pointerover">
-            <Setter Property="RenderTransform" Value="translateY(-2px)"/>
+            <Setter Property="RenderTransform" Value="scale(1.08)"/>
         </Style>
     </UserControl.Styles>
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="30,24,30,26" MaxWidth="680" Spacing="18"
+        <StackPanel Margin="24,18,24,26" MaxWidth="820" Spacing="10"
                     HorizontalAlignment="Stretch">
 
-            <!-- ============ 主视觉 ============ -->
-            <Border Name="BannerCard" Opacity="0" CornerRadius="22" ClipToBounds="True" MinHeight="208">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                        <GradientStop Color="#10357C" Offset="0"/>
-                        <GradientStop Color="#3A3FA6" Offset="0.52"/>
-                        <GradientStop Color="#0B8FAF" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
+            <!-- ============ 居中品牌头 ============ -->
+            <StackPanel HorizontalAlignment="Center" Spacing="5" Margin="0,10,0,16">
+                <Border x:Name="AppIconWrap" Width="62" Height="62" CornerRadius="15"
+                        ClipToBounds="True" HorizontalAlignment="Center"
+                        BoxShadow="0 6 20 rgba(0,0,0,0.35)">
+                    <Image Name="AppIcon" Source="/Assets/app.png"
+                           Width="62" Height="62" Stretch="Uniform"/>
+                </Border>
+                <TextBlock x:Name="ChineseName" Text="Vael 系统工具箱"
+                           FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"
+                           Margin="0,6,0,0"/>
+                <TextBlock x:Name="LineDesc" Text="为现代 Windows 打造的本地工具箱"
+                           FontSize="13" Opacity="0.72" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="LineSub" Text="桌面小组件 · 系统优化 · 插件开放 · 高度可定制"
+                           FontSize="11" Opacity="0.45" HorizontalAlignment="Center"/>
+            </StackPanel>
 
-                <Grid>
-                    <!-- 极光：径向软光斑（缓慢漂移，不抢内容） -->
-                    <Border Name="GlowA" Classes="glow" Width="330" Height="330" CornerRadius="165"
-                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-120,-150,0,0"
-                            RenderTransform="translate(0px, 0px)" IsHitTestVisible="False">
-                        <Border.Background>
-                            <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                 RadiusX="50%" RadiusY="50%">
-                                <GradientStop Color="#66BFE9FF" Offset="0"/>
-                                <GradientStop Color="#00BFE9FF" Offset="1"/>
-                            </RadialGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    <Border Name="GlowB" Classes="glow" Width="300" Height="300" CornerRadius="150"
-                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-90,-150"
-                            RenderTransform="translate(0px, 0px)" IsHitTestVisible="False">
-                        <Border.Background>
-                            <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                 RadiusX="50%" RadiusY="50%">
-                                <GradientStop Color="#66A98BFF" Offset="0"/>
-                                <GradientStop Color="#00A98BFF" Offset="1"/>
-                            </RadialGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    <Border Name="GlowC" Classes="glow" Width="220" Height="220" CornerRadius="110"
-                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-110,-70,0"
-                            RenderTransform="translate(0px, 0px)" IsHitTestVisible="False">
-                        <Border.Background>
-                            <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%"
-                                                 RadiusX="50%" RadiusY="50%">
-                                <GradientStop Color="#40FFFFFF" Offset="0"/>
-                                <GradientStop Color="#00FFFFFF" Offset="1"/>
-                            </RadialGradientBrush>
-                        </Border.Background>
-                    </Border>
-
-                    <Grid Margin="32,26" ColumnDefinitions="Auto,*">
-                        <!-- 图标：玻璃底 + 细白环 -->
-                        <Border Grid.Column="0" Width="88" Height="88" CornerRadius="22"
-                                Background="#2EFFFFFF" BorderBrush="#55FFFFFF" BorderThickness="1"
-                                Margin="0,0,24,0" VerticalAlignment="Center" ClipToBounds="True"
-                                BoxShadow="0 8 24 rgba(0,0,0,0.25)">
-                            <Image Name="AppIcon" Source="/Assets/app.png"
-                                   Width="62" Height="62" Stretch="Uniform" Opacity="0"/>
-                        </Border>
-
-                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                            <!-- 字标：逐字上浮（保留 Letter0..3 给彩蛋用） -->
-                            <StackPanel Name="TitlePanel" Orientation="Horizontal" Spacing="0">
-                                <TextBlock Name="Letter0" Text="V" FontSize="46" FontWeight="Bold" Foreground="White"/>
-                                <TextBlock Name="Letter1" Text="a" FontSize="46" FontWeight="Bold" Foreground="White"/>
-                                <TextBlock Name="Letter2" Text="e" FontSize="46" FontWeight="Bold" Foreground="White"/>
-                                <TextBlock Name="Letter3" Text="l" FontSize="46" FontWeight="Bold" Foreground="White"/>
+            <!-- ============ 1. 应用信息（可展开：链接） ============ -->
+            <Border Classes="row" Name="RowApp">
+                <StackPanel>
+                    <Border Classes="rowHead" Name="AppInfoHead" Margin="4"
+                            Cursor="Hand" PointerPressed="AppInfoHead_PointerPressed">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="12,9">
+                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8"
+                                    ClipToBounds="True" VerticalAlignment="Center" Margin="0,0,12,0">
+                                <Image Source="/Assets/app.png" Width="32" Height="32" Stretch="Uniform"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                <TextBlock Text="Vael 系统工具箱" FontSize="14" FontWeight="SemiBold"/>
+                                <TextBlock Text="© 2026 Vael Project" FontSize="11" Opacity="0.5"/>
                             </StackPanel>
-
-                            <TextBlock Name="ChineseName" Text="系统工具箱 · SYSTEM TOOLBOX"
-                                       FontSize="11" LetterSpacing="1.6" Foreground="#CCFFFFFF"
-                                       FontWeight="SemiBold" Margin="2,0,0,2"/>
-
-                            <TextBlock Name="LineDesc" Text="多功能 Windows 工具箱 · 桌面小组件 · 系统优化 · 插件开放"
-                                       FontSize="13" Foreground="#D9FFFFFF" Margin="2,0,0,0"
-                                       TextWrapping="Wrap"/>
-
-                            <StackPanel Name="BadgeRow" Orientation="Horizontal" Spacing="8" Margin="2,8,0,0">
-                                <Border Background="#F59E0B" CornerRadius="999" Padding="11,4">
-                                    <TextBlock Text="测试版" FontSize="11" Foreground="Black" FontWeight="SemiBold"/>
-                                </Border>
-                                <Border Classes="pill">
-                                    <TextBlock Name="LineVersion" Text="v0.6.3" FontSize="11" Foreground="White"/>
-                                </Border>
-                                <Border Classes="pill">
-                                    <TextBlock Text="BSD-3 开源" FontSize="11" Foreground="White"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10"
+                                        VerticalAlignment="Center">
+                                <TextBlock x:Name="LineVersion" Text="v0.6.3" FontSize="12" Opacity="0.6"/>
+                                <Border Width="20" Height="20">
+                                    <TextBlock Name="AppInfoChevron" Classes="glyph" Text="&#xE70D;"
+                                               FontSize="11" HorizontalAlignment="Center"
+                                               RenderTransform="rotate(180deg)"/>
                                 </Border>
                             </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel x:Name="AppInfoBody" Margin="24,0,18,14" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="18">
+                            <Button Classes="link" Content="GitHub 仓库" Click="OpenGitHub_Click"/>
+                            <Button Classes="link" Content="开源协议 BSD-3" Click="OpenLicense_Click"/>
+                            <Button Classes="link" Content="第三方组件声明" Click="OpenThirdParty_Click"/>
                         </StackPanel>
-                    </Grid>
-                </Grid>
+                    </StackPanel>
+                </StackPanel>
             </Border>
 
-            <!-- ============ 元信息条（窄窗口自动换行） ============ -->
-            <WrapPanel Name="MetaStrip" Opacity="0" HorizontalAlignment="Center">
-                <TextBlock Text="基于 C# / .NET 8 + Avalonia UI 构建" FontSize="12" Opacity="0.62" Margin="0,0,8,2"/>
-                <TextBlock Text="·" FontSize="12" Opacity="0.28" Margin="0,0,8,2"/>
-                <TextBlock Text="Vael 项目组制作" FontSize="12" Opacity="0.62" Margin="0,0,8,2"/>
-                <TextBlock Text="·" FontSize="12" Opacity="0.28" Margin="0,0,8,2"/>
-                <TextBlock Text="开源 · 无广告 · 不收集数据" FontSize="12" Opacity="0.45" Margin="0,0,8,2"/>
-            </WrapPanel>
-
-            <!-- ============ 制作人员 ============ -->
-            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="18" Padding="26,20"
-                    Name="CreditsSection" Opacity="0">
-                <StackPanel Spacing="14">
-                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock Text="制作人员" FontSize="15" FontWeight="SemiBold" Opacity="0.85"/>
-                        <TextBlock Text="TEAM" FontSize="10" LetterSpacing="2" Opacity="0.3"
-                                   VerticalAlignment="Center"/>
-                    </StackPanel>
-
-                    <Grid>
-                        <Grid ColumnDefinitions="*,*,*" HorizontalAlignment="Stretch">
-                            <!-- TIANJING -->
-                            <Border Grid.Column="0" Classes="member" Name="Profile0" Padding="8,16" Margin="3,0">
-                                <StackPanel Spacing="7" HorizontalAlignment="Center">
-                                    <Border Classes="avatar" Width="72" Height="72" CornerRadius="36"
-                                            ClipToBounds="True" HorizontalAlignment="Center"
-                                            Cursor="Hand" PointerPressed="TianjingAvatar_PointerPressed">
-                                        <Image x:Name="TJImage" Stretch="UniformToFill"/>
-                                    </Border>
-                                    <TextBlock Text="TIANJING" FontSize="13" FontWeight="SemiBold"
-                                               HorizontalAlignment="Center"/>
-                                    <Border Classes="role">
-                                        <TextBlock Text="开发者" FontSize="10"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    </Border>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- deepseek -->
-                            <Border Grid.Column="1" Classes="member" Name="Profile1" Padding="8,16" Margin="3,0">
-                                <StackPanel Spacing="7" HorizontalAlignment="Center">
-                                    <Border Classes="avatar" Width="72" Height="72" CornerRadius="36"
-                                            ClipToBounds="True" HorizontalAlignment="Center"
-                                            Cursor="Hand" PointerPressed="DeepseekAvatar_PointerPressed">
-                                        <Image x:Name="DeepImage" Stretch="UniformToFill"/>
-                                    </Border>
-                                    <TextBlock Text="deepseek" FontSize="13" FontWeight="SemiBold"
-                                               HorizontalAlignment="Center"/>
-                                    <Border Classes="role">
-                                        <TextBlock Text="蓝色大肥鱼" FontSize="10"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    </Border>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- shinecy -->
-                            <Border Grid.Column="2" Classes="member" Name="Profile2" Padding="8,16" Margin="3,0">
-                                <StackPanel Spacing="7" HorizontalAlignment="Center">
-                                    <Border Classes="avatar" Width="72" Height="72" CornerRadius="36"
-                                            ClipToBounds="True" HorizontalAlignment="Center">
-                                        <Image x:Name="ShinecyImage" Stretch="UniformToFill"/>
-                                    </Border>
-                                    <TextBlock Text="shinecy" FontSize="13" FontWeight="SemiBold"
-                                               HorizontalAlignment="Center"/>
-                                    <Border Classes="role">
-                                        <TextBlock Text="股东" FontSize="10"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    </Border>
-                                </StackPanel>
+            <!-- ============ 2. 制作人员（可展开） ============ -->
+            <Border Classes="row" Name="RowCredits">
+                <StackPanel>
+                    <Border Classes="rowHead" Name="CreditsHead" Margin="4"
+                            Cursor="Hand" PointerPressed="CreditsHead_PointerPressed">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="12,9">
+                            <TextBlock Grid.Column="0" Classes="glyph" Text="&#xE716;"
+                                       Margin="0,0,12,0" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                <TextBlock Text="制作人员" FontSize="14" FontWeight="SemiBold"/>
+                                <TextBlock Text="TIANJING · deepseek · shinecy" FontSize="11" Opacity="0.5"/>
+                            </StackPanel>
+                            <Border Grid.Column="2" Width="20" Height="20" VerticalAlignment="Center">
+                                <TextBlock Name="CreditsChevron" Classes="glyph" Text="&#xE70D;"
+                                           FontSize="11" HorizontalAlignment="Center"
+                                           RenderTransform="rotate(0deg)"/>
                             </Border>
                         </Grid>
+                    </Border>
 
-                        <!-- 彩蛋：气泡 + 白饭（相对坐标仍以头像 72px 为基准） -->
+                    <Grid x:Name="CreditsBody" IsVisible="False" Margin="22,0,16,14">
+                        <StackPanel Orientation="Horizontal" Spacing="26" HorizontalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Classes="smallAvatar" Width="38" Height="38" CornerRadius="19"
+                                        ClipToBounds="True" Cursor="Hand"
+                                        PointerPressed="TianjingAvatar_PointerPressed">
+                                    <Image x:Name="TJImage" Stretch="UniformToFill"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center" Spacing="0">
+                                    <TextBlock Text="TIANJING" FontSize="12" FontWeight="SemiBold"/>
+                                    <TextBlock Text="开发者" FontSize="10" Opacity="0.5"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Classes="smallAvatar" Width="38" Height="38" CornerRadius="19"
+                                        ClipToBounds="True" Cursor="Hand"
+                                        PointerPressed="DeepseekAvatar_PointerPressed">
+                                    <Image x:Name="DeepImage" Stretch="UniformToFill"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center" Spacing="0">
+                                    <TextBlock Text="deepseek" FontSize="12" FontWeight="SemiBold"/>
+                                    <TextBlock Text="蓝色大肥鱼" FontSize="10" Opacity="0.5"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Classes="smallAvatar" Width="38" Height="38" CornerRadius="19"
+                                        ClipToBounds="True">
+                                    <Image x:Name="ShinecyImage" Stretch="UniformToFill"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center" Spacing="0">
+                                    <TextBlock Text="shinecy" FontSize="12" FontWeight="SemiBold"/>
+                                    <TextBlock Text="股东" FontSize="10" Opacity="0.5"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 彩蛋：白饭从 shinecy 飞向 deepseek -->
                         <Canvas x:Name="EggCanvas" IsHitTestVisible="False">
                             <Border x:Name="RiceBubble"
                                     Background="#EE2D2D2D" CornerRadius="10" Padding="10,6" Opacity="0">
                                 <TextBlock Text="我要吃白饭" FontSize="12" Foreground="White"/>
                             </Border>
-                            <TextBlock x:Name="RiceBowl" Text="🍚" FontSize="30" Opacity="0"/>
+                            <TextBlock x:Name="RiceBowl" Text="🍚" FontSize="26" Opacity="0"/>
                         </Canvas>
                     </Grid>
                 </StackPanel>
             </Border>
 
-            <!-- ============ 操作区 ============ -->
-            <StackPanel Name="ButtonRow" Opacity="0" Orientation="Horizontal" Spacing="10"
-                        HorizontalAlignment="Center" Margin="0,2,0,0">
-                <Button Name="GitHubButton" Classes="lift"
-                        Content="github.com/TIANJING-qwq/Vael"
-                        FontSize="12" Padding="18,9"
-                        Background="#0067C0" Foreground="White" BorderThickness="0"
-                        CornerRadius="18" Cursor="Hand" Click="GitHubButton_Click">
-                    <Button.Styles>
-                        <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
-                            <Setter Property="Background" Value="#0067C0"/>
-                            <Setter Property="Foreground" Value="White"/>
-                            <Setter Property="CornerRadius" Value="18"/>
-                        </Style>
-                        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-                            <Setter Property="Background" Value="#1A7FD4"/>
-                            <Setter Property="Foreground" Value="White"/>
-                        </Style>
-                        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-                            <Setter Property="Background" Value="#005A9E"/>
-                            <Setter Property="Foreground" Value="White"/>
-                        </Style>
-                    </Button.Styles>
-                </Button>
+            <!-- ============ 3. 许可状态 ============ -->
+            <Border Classes="row" Name="RowLicense">
+                <Grid ColumnDefinitions="Auto,*" Margin="16,12">
+                    <TextBlock Grid.Column="0" Classes="glyph" Text="&#xE8FB;"
+                               Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Spacing="1">
+                        <TextBlock Text="许可状态" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="已开源（BSD-3-Clause），全部功能可用。" FontSize="11" Opacity="0.5"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
 
-                <Button Name="CheckUpdateButton" Classes="lift"
-                        Content="检查更新"
-                        FontSize="12" Padding="18,9"
-                        Background="Transparent"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="18" Cursor="Hand"
-                        Click="CheckUpdateButton_Click"/>
-            </StackPanel>
+            <!-- ============ 4. 版本与更新 ============ -->
+            <Border Classes="row" Name="RowUpdate">
+                <Grid ColumnDefinitions="*,Auto" Margin="16,12">
+                    <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                        <TextBlock Text="版本与更新" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="UpdateStatusText" Text="" FontSize="11"
+                                   Opacity="0.5" TextWrapping="Wrap" MaxWidth="560"
+                                   HorizontalAlignment="Left"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Name="CheckUpdateButton" Classes="rowBtn"
+                            Content="检查更新" VerticalAlignment="Center" Margin="12,0,0,0"
+                            Click="CheckUpdateButton_Click"/>
+                </Grid>
+            </Border>
 
-            <TextBlock Name="UpdateStatusText" Text="" FontSize="11"
-                       HorizontalAlignment="Center" Margin="0,0,0,2"
-                       TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460" Opacity="0"/>
+            <!-- ============ 5. 日志 ============ -->
+            <Border Classes="row" Name="RowLog">
+                <Grid ColumnDefinitions="*,Auto" Margin="16,12">
+                    <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                        <TextBlock Text="日志" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="应用运行日志的保存位置，用于问题排查" FontSize="11" Opacity="0.5"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="rowBtn" Content="打开日志文件夹"
+                            VerticalAlignment="Center" Margin="12,0,0,0"
+                            Click="OpenLogFolder_Click"/>
+                </Grid>
+            </Border>
 
-            <TextBlock Name="FooterNote" Text="© 2026 Vael Project · BSD-3-Clause License"
-                       FontSize="11" Opacity="0" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+            <!-- ============ 6. 设置文件 ============ -->
+            <Border Classes="row" Name="RowConfig">
+                <Grid ColumnDefinitions="*,Auto" Margin="16,12">
+                    <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                        <TextBlock Text="设置文件" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="应用配置与状态数据（config.json 等）所在的文件夹" FontSize="11" Opacity="0.5"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="rowBtn" Content="打开设置文件夹"
+                            VerticalAlignment="Center" Margin="12,0,0,0"
+                            Click="OpenConfigFolder_Click"/>
+                </Grid>
+            </Border>
+
+            <TextBlock x:Name="FooterNote" Text="© 2026 Vael Project · BSD-3-Clause License"
+                       FontSize="11" Opacity="0.3" HorizontalAlignment="Center" Margin="0,8,0,4"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

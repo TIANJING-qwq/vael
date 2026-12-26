@@ -8,7 +8,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Transformation;
 using Avalonia.Platform;
-using Avalonia.Threading;
 using SBtools.Models;
 using SBtools.Services;
 using System;
@@ -18,16 +17,16 @@ using System.Threading.Tasks;
 
 namespace SBtools.Views;
 
+/// <summary>
+/// 关于页：模仿「原音HQ播放器」关于页的简洁样式——
+/// 居中品牌头 + 信息行卡片（应用信息 / 制作人员可展开）。去掉浮夸的极光横幅。
+/// </summary>
 public partial class AboutView : UserControl
 {
     private const string GitHubUrl = "https://github.com/TIANJING-qwq/Vael";
 
     private bool _played;
     private bool _isCheckingUpdate;
-
-    // 极光（主视觉光斑）缓慢往返漂移
-    private DispatcherTimer? _auroraTimer;
-    private bool _auroraOn;
 
     private static string DisplayVersion
     {
@@ -42,160 +41,44 @@ public partial class AboutView : UserControl
         }
     }
 
-    // ============================================================
-    // 🥚 彩蛋：连点 Logo 5 次 → 字母波浪跳动 + 变色（结束后恢复原样）
-    // ============================================================
-    private int _eggClicks;
-    private DateTime _eggLast = DateTime.MinValue;
-    private bool _eggPlaying;
-
-    private void Logo_PointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        // 2 秒内连点才累计
-        if ((DateTime.Now - _eggLast).TotalSeconds > 2)
-            _eggClicks = 0;
-        _eggLast = DateTime.Now;
-
-        if (++_eggClicks < 5 || _eggPlaying) return;
-        _eggClicks = 0;
-        _eggPlaying = true;
-
-        PlayEasterEgg();
-    }
-
-    private void PlayEasterEgg()
-    {
-        var letters = new[] { Letter0, Letter1, Letter2, Letter3 };
-        var colors = new[]
-        {
-            Brush.Parse("#FF6B6B"),
-            Brush.Parse("#FFC24D"),
-            Brush.Parse("#5BD75B"),
-            Brush.Parse("#60CDFF"),
-        };
-
-        // 记住原状态（结束后必须还原，否则字标会一直保持彩虹色）
-        var originals = new IBrush?[letters.Length];
-        var savedTransitions = new Transitions?[letters.Length];
-        for (int i = 0; i < letters.Length; i++)
-        {
-            originals[i] = letters[i].Foreground;
-            savedTransitions[i] = letters[i].Transitions;
-            letters[i].Transitions = null; // 波浪动画自己逐帧算，不让过渡插值拖慢
-        }
-
-        var sw = Stopwatch.StartNew();
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        const int perLetterMs = 420;
-        const int staggerMs = 90;
-
-        void Restore()
-        {
-            for (int i = 0; i < letters.Length; i++)
-            {
-                letters[i].RenderTransform = null;
-                letters[i].Foreground = originals[i];
-                letters[i].Transitions = savedTransitions[i];
-            }
-        }
-
-        timer.Tick += (_, _) =>
-        {
-            try
-            {
-                int elapsed = (int)sw.Elapsed.TotalMilliseconds;
-                bool done = true;
-
-                for (int i = 0; i < letters.Length; i++)
-                {
-                    int t = elapsed - i * staggerMs;
-                    if (t < 0) { done = false; continue; }
-                    if (t > perLetterMs)
-                    {
-                        letters[i].RenderTransform = null;
-                        continue;
-                    }
-                    done = false;
-
-                    // 一个完整正弦波：上浮 → 回落（无过冲）
-                    double phase = t / (double)perLetterMs;
-                    double bounce = Math.Sin(phase * Math.PI) * 14;
-                    letters[i].RenderTransform =
-                        TransformOperations.Parse($"translateY({bounce:0.##}px)");
-                }
-
-                // 颜色轮换（跳动期间）
-                if (elapsed % 150 < 16)
-                {
-                    for (int i = 0; i < letters.Length; i++)
-                        letters[i].Foreground = colors[(i + elapsed / 150) % 4];
-                }
-
-                if (done)
-                {
-                    timer.Stop();
-                    Restore();
-                    _eggPlaying = false;
-                }
-            }
-            catch
-            {
-                timer.Stop();
-                Restore();
-                _eggPlaying = false;
-            }
-        };
-
-        timer.Start();
-        MainWindow.PushToast("隐藏彩蛋", "你发现了隐藏彩蛋！Vael 感谢你的好奇心～", 6);
-    }
-
     public AboutView()
     {
         InitializeComponent();
 
-        // ★ 彩蛋：连点 Logo 5 次
-        TitlePanel.PointerPressed += Logo_PointerPressed;
-
-        // ★ 加载制作人员头像（容错，失败不崩）
         LoadCreditImages();
 
-        // ── 入场初始态：透明 + 下移，配非线性过渡（全部用 Cubic / Exponential，无过冲） ──
-        Prep(BannerCard, 22, 520, 700);
-        Prep(AppIcon, 0);
-        foreach (var l in new[] { Letter0, Letter1, Letter2, Letter3 })
+        // 可展开行箭头：旋转用 CubicEaseOut（无过冲）
+        foreach (var chev in new[] { AppInfoChevron, CreditsChevron })
         {
-            l.Opacity = 0;
-            l.RenderTransform = TransformOperations.Parse("translateY(26px)");
-            l.Transitions = new Transitions
+            chev.Transitions = new Transitions
             {
-                new DoubleTransition
-                {
-                    Property = OpacityProperty,
-                    Duration = TimeSpan.FromMilliseconds(420),
-                    Easing = new ExponentialEaseOut(),
-                },
                 new TransformOperationsTransition
                 {
                     Property = RenderTransformProperty,
-                    Duration = TimeSpan.FromMilliseconds(560),
+                    Duration = TimeSpan.FromMilliseconds(240),
                     Easing = new CubicEaseOut(),
                 },
             };
         }
+
+        // ── 入场初始态（透明 + 下移；Exponential/Cubic 无过冲缓动） ──
+        Prep(AppIconWrap, 0, 420, 520);
         Prep(ChineseName, 8);
         Prep(LineDesc, 8);
-        Prep(BadgeRow, 8);
-        Prep(MetaStrip, 10);
-        Prep(CreditsSection, 18);
-        Prep(Profile0, 12);
-        Prep(Profile1, 12);
-        Prep(Profile2, 12);
-        Prep(ButtonRow, 12);
-        Prep(UpdateStatusText, 6);
+        Prep(LineSub, 8);
+        Prep(RowApp, 14);
+        Prep(RowCredits, 14);
+        Prep(RowLicense, 14);
+        Prep(RowUpdate, 14);
+        Prep(RowLog, 14);
+        Prep(RowConfig, 14);
         Prep(FooterNote, 6);
 
         LineVersion.Text = DisplayVersion;
+        UpdateStatusText.Text = $"当前版本 {DisplayVersion} · 检查是否有新版本";
+
+        // 隐藏彩蛋：连点图标 5 次
+        AppIconWrap.PointerPressed += Logo_PointerPressed;
 
         AttachedToVisualTree += async (_, __) =>
         {
@@ -203,13 +86,12 @@ public partial class AboutView : UserControl
             _played = true;
             await PlayAnimationAsync();
         };
-        DetachedFromVisualTree += (_, __) => StopAurora();
     }
 
     // ============================================================
-    // 入场动画工具：Prep（隐藏+下移+过渡） / Show（回到目标值）
+    // 入场动画工具
     // ============================================================
-    private static void Prep(Control c, double y = 16, int opacityMs = 480, int moveMs = 620)
+    private static void Prep(Control c, double y = 14, int opacityMs = 460, int moveMs = 560)
     {
         c.Opacity = 0;
         c.RenderTransform = TransformOperations.Parse($"translateY({y}px)");
@@ -236,31 +118,145 @@ public partial class AboutView : UserControl
         c.RenderTransform = TransformOperations.Parse("translateY(0px)");
     }
 
-    // ============================================================
-    // 极光：让主视觉的光斑缓慢呼吸（SineInOut，6s 往返）
-    // ============================================================
-    private void StartAurora()
+    private async Task PlayAnimationAsync()
     {
-        if (_auroraTimer != null) return;
-        _auroraTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.6) };
-        _auroraTimer.Tick += (_, _) => ToggleAurora();
-        _auroraTimer.Start();
+        // 品牌头 → 六行信息依次浮入
+        Show(AppIconWrap);
+        await Task.Delay(110);
+        Show(ChineseName);
+        await Task.Delay(45);
+        Show(LineDesc);
+        Show(LineSub);
+        await Task.Delay(110);
+        Show(RowApp);
+        await Task.Delay(55);
+        Show(RowCredits);
+        await Task.Delay(55);
+        Show(RowLicense);
+        await Task.Delay(55);
+        Show(RowUpdate);
+        await Task.Delay(55);
+        Show(RowLog);
+        await Task.Delay(55);
+        Show(RowConfig);
+        await Task.Delay(55);
+        Show(FooterNote, 0.3);
+
+        // 入场结束后图标只保留更快的变换过渡（用于彩蛋弹跳）
+        try
+        {
+            AppIconWrap.Transitions = new Transitions
+            {
+                new TransformOperationsTransition
+                {
+                    Property = RenderTransformProperty,
+                    Duration = TimeSpan.FromMilliseconds(240),
+                    Easing = new CubicEaseOut(),
+                },
+            };
+        }
+        catch { }
     }
 
-    private void StopAurora()
-    {
-        try { _auroraTimer?.Stop(); } catch { }
-        _auroraTimer = null;
-    }
+    // ============================================================
+    // 可展开行（应用信息 / 制作人员）
+    // ============================================================
+    private void AppInfoHead_PointerPressed(object? sender, PointerPressedEventArgs e)
+        => ToggleExpand(AppInfoBody, AppInfoChevron, e);
 
-    private void ToggleAurora()
+    private void CreditsHead_PointerPressed(object? sender, PointerPressedEventArgs e)
+        => ToggleExpand(CreditsBody, CreditsChevron, e);
+
+    private void ToggleExpand(Control body, TextBlock chevron, PointerPressedEventArgs e)
     {
         try
         {
-            _auroraOn = !_auroraOn;
-            GlowA.RenderTransform = TransformOperations.Parse(_auroraOn ? "translate(36px, 18px)" : "translate(0px, 0px)");
-            GlowB.RenderTransform = TransformOperations.Parse(_auroraOn ? "translate(-28px, -16px)" : "translate(0px, 0px)");
-            GlowC.RenderTransform = TransformOperations.Parse(_auroraOn ? "translate(-20px, 26px)" : "translate(0px, 0px)");
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            body.IsVisible = !body.IsVisible;
+            chevron.RenderTransform = TransformOperations.Parse(body.IsVisible ? "rotate(180deg)" : "rotate(0deg)");
+        }
+        catch { }
+    }
+
+    // ============================================================
+    // 链接 / 文件夹
+    // ============================================================
+    private void OpenGitHub_Click(object? sender, RoutedEventArgs e) => OpenUrl(GitHubUrl);
+
+    private void OpenLicense_Click(object? sender, RoutedEventArgs e)
+        => OpenUrl(GitHubUrl + "/blob/main/LICENSE");
+
+    private void OpenThirdParty_Click(object? sender, RoutedEventArgs e)
+        => OpenUrl(GitHubUrl + "/blob/main/THIRD-PARTY-NOTICES.txt");
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            else if (OperatingSystem.IsMacOS())
+                Process.Start("open", url);
+            else
+                Process.Start("xdg-open", url);
+        }
+        catch { }
+    }
+
+    private void OpenLogFolder_Click(object? sender, RoutedEventArgs e)
+        => OpenFolder(Path.Combine(ConfigManager.AppDataDir, "logs"));
+
+    private void OpenConfigFolder_Click(object? sender, RoutedEventArgs e)
+        => OpenFolder(ConfigManager.AppDataDir);
+
+    private void OpenFolder(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+            if (OperatingSystem.IsWindows())
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+            else if (OperatingSystem.IsMacOS())
+                Process.Start("open", path);
+            else
+                Process.Start("xdg-open", path);
+        }
+        catch (Exception ex)
+        {
+            LogService.Log($"打开文件夹失败: {ex.Message}", "关于");
+            MainWindow.PushToast("打开失败", ex.Message);
+        }
+    }
+
+    // ============================================================
+    // 彩蛋：连点图标 5 次
+    // ============================================================
+    private int _eggClicks;
+    private DateTime _eggLast = DateTime.MinValue;
+
+    private void Logo_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        try
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if ((DateTime.Now - _eggLast).TotalSeconds > 2) _eggClicks = 0;
+            _eggLast = DateTime.Now;
+            if (++_eggClicks < 5) return;
+            _eggClicks = 0;
+
+            MainWindow.PushToast("隐藏彩蛋", "你发现了隐藏彩蛋！Vael 感谢你的好奇心～", 6);
+            _ = PlayIconEggAsync();
+        }
+        catch { }
+    }
+
+    private async Task PlayIconEggAsync()
+    {
+        try
+        {
+            AppIconWrap.RenderTransform = TransformOperations.Parse("scale(1.14) rotate(-6deg)");
+            await Task.Delay(220);
+            AppIconWrap.RenderTransform = TransformOperations.Parse("scale(1) rotate(0deg)");
         }
         catch { }
     }
@@ -306,7 +302,6 @@ public partial class AboutView : UserControl
     {
         foreach (var fileName in candidates)
         {
-            // 1) 从 Avalonia 资源加载
             try
             {
                 var uri = new Uri($"avares://SBtools/Assets/{fileName}");
@@ -318,7 +313,6 @@ public partial class AboutView : UserControl
             }
             catch { }
 
-            // 2) 从 exe 输出目录的 Assets 文件夹加载
             try
             {
                 var path = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
@@ -327,12 +321,9 @@ public partial class AboutView : UserControl
             }
             catch { }
 
-            // 3) 从项目源码目录加载（开发时）
             try
             {
-                var path = Path.Combine(
-                    AppContext.BaseDirectory,
-                    "..", "..", "..", "Assets", fileName);
+                var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Assets", fileName);
                 path = Path.GetFullPath(path);
                 if (File.Exists(path))
                     return new Bitmap(path);
@@ -344,54 +335,6 @@ public partial class AboutView : UserControl
     }
 
     // ============================================================
-    // 入场编排：主视觉 → 字标逐字 → 标牌 → 元信息 → 成员卡逐张 → 操作区
-    // ============================================================
-    private async Task PlayAnimationAsync()
-    {
-        // 1) 整卡浮入 + 极光开始漂移
-        Show(BannerCard);
-        StartAurora();
-        await Task.Delay(240);
-
-        // 2) 图标 → 标题字母逐字上浮
-        Show(AppIcon);
-        await Task.Delay(70);
-        foreach (var l in new[] { Letter0, Letter1, Letter2, Letter3 })
-        {
-            Show(l);
-            await Task.Delay(60);
-        }
-        await Task.Delay(140);
-
-        // 3) 副标题 / 标牌
-        Show(ChineseName, 0.72);
-        Show(LineDesc, 0.88);
-        await Task.Delay(90);
-        Show(BadgeRow);
-        await Task.Delay(150);
-
-        // 4) 元信息条
-        Show(MetaStrip, 0.8);
-        await Task.Delay(90);
-
-        // 5) 制作人员卡 → 三张成员卡依次浮起
-        Show(CreditsSection);
-        await Task.Delay(170);
-        Show(Profile0);
-        await Task.Delay(85);
-        Show(Profile1);
-        await Task.Delay(85);
-        Show(Profile2);
-        await Task.Delay(190);
-
-        // 6) 底部操作区
-        Show(ButtonRow);
-        await Task.Delay(110);
-        Show(UpdateStatusText, 0.6);
-        Show(FooterNote, 0.32);
-    }
-
-    // ============================================================
     // 彩蛋：头像交互
     // ============================================================
     private void TianjingAvatar_PointerPressed(object? sender, PointerPressedEventArgs e)
@@ -399,10 +342,7 @@ public partial class AboutView : UserControl
         try
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            Process.Start(new ProcessStartInfo("https://github.com/TIANJING-qwq")
-            {
-                UseShellExecute = true,
-            });
+            OpenUrl("https://github.com/TIANJING-qwq");
         }
         catch { }
     }
@@ -420,16 +360,19 @@ public partial class AboutView : UserControl
             var deepPos = DeepImage.TranslatePoint(new Point(0, 0), EggCanvas) ?? new Point(0, 0);
             var shinecyPos = ShinecyImage.TranslatePoint(new Point(0, 0), EggCanvas) ?? new Point(0, 0);
 
+            double dw = DeepImage.Bounds.Width > 0 ? DeepImage.Bounds.Width : 38;
+            double sw = ShinecyImage.Bounds.Width > 0 ? ShinecyImage.Bounds.Width : 38;
+
             // 气泡：放在 deepseek 头像正上方
-            Canvas.SetLeft(RiceBubble, deepPos.X + 36 - 60);
-            Canvas.SetTop(RiceBubble, deepPos.Y - 44);
+            Canvas.SetLeft(RiceBubble, deepPos.X + dw / 2 - 58);
+            Canvas.SetTop(RiceBubble, deepPos.Y - 36);
             RiceBubble.Opacity = 1;
 
             // 白饭：从 shinecy 头像飞向 deepseek 头像
-            double sx = shinecyPos.X + 36 - 15;
-            double sy = shinecyPos.Y + 36 - 15;
-            double dx = deepPos.X + 36 - 15;
-            double dy = deepPos.Y + 36 - 15;
+            double sx = shinecyPos.X + sw / 2 - 13;
+            double sy = shinecyPos.Y + sw / 2 - 13;
+            double dx = deepPos.X + dw / 2 - 13;
+            double dy = deepPos.Y + dw / 2 - 13;
 
             Canvas.SetLeft(RiceBowl, sx);
             Canvas.SetTop(RiceBowl, sy);
@@ -460,23 +403,6 @@ public partial class AboutView : UserControl
         {
             _ricePlaying = false;
         }
-    }
-
-    // ============================================================
-    // GitHub
-    // ============================================================
-    private void GitHubButton_Click(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (OperatingSystem.IsWindows())
-                Process.Start(new ProcessStartInfo(GitHubUrl) { UseShellExecute = true });
-            else if (OperatingSystem.IsMacOS())
-                Process.Start("open", GitHubUrl);
-            else
-                Process.Start("xdg-open", GitHubUrl);
-        }
-        catch { }
     }
 
     // ============================================================
