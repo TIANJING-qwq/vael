@@ -16,7 +16,7 @@ Vael（Vael）的版本变更历史。
 
 ---
 
-## [Unreleased]
+## [0.12.0] - 2026-12-27
 
 ### 静默更新后保持后台
 - 新增 `--background` 重启参数：更新时若处于后台（隐藏到托盘 / 静默启动未显示主窗口），`WriteRelaunchArgs` 会记下 `--background`（自启时叠加 `--autostart`）→ 装完重启后 `App` 以静默模式启动，**不弹主窗口**

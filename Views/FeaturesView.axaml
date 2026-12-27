@@ -201,7 +201,7 @@
                         </Grid>
                         <TextBlock x:Name="UpdateCardBody"
                                    FontSize="12.5" Opacity="0.72" TextWrapping="Wrap" MaxLines="9"
-                                   Text="• 所有页面/选项卡加「关于」同款逐块浮入动画 · Win11 绕过页重做为四步状态机 + 独立页标准返回&#10;• Linux 用 .deb / macOS 用 .dmg 安装包（不再 zip）"/>
+                                   Text="• 主界面最底端更新进度条（蓝条 + 右侧小字 %/速度）· 静默更新完成桌面右下角淡入提示 · 后台更新后保持后台&#10;• 所有页面/选项卡「关于」式浮入动画 · Win11 绕过页四步状态机 + 标准返回"/>
                     </StackPanel>
                 </Border>
 

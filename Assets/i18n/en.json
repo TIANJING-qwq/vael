@@ -1982,5 +1982,6 @@
   "下载完成 v{v} · 正在启动安装程序…": "Downloaded v{v} · starting installer…",
   "正在下载更新 ": "Downloading update ",
   "更新完成": "Update complete",
-  "Vael 已更新到 v{version}": "Vael is now on v{version}"
+  "Vael 已更新到 v{version}": "Vael is now on v{version}",
+  "• 主界面最底端更新进度条（蓝条 + 右侧小字 %/速度）· 静默更新完成桌面右下角淡入提示 · 后台更新后保持后台&#10;• 所有页面/选项卡「关于」式浮入动画 · Win11 绕过页四步状态机 + 标准返回": "• Update progress bar at the very bottom of the main window (blue bar + small % / speed text) · bottom-right “update complete” fade-in after a silent update · stays in background after a silent update&#10;• About-style float-in for every page / tab · Win11 bypass page as a 4-step state machine + standard back button"
 }
