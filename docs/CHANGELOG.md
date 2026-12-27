@@ -18,6 +18,14 @@ Vael（Vael）的版本变更历史。
 
 ## [Unreleased]
 
+### Windows 11 绕过配置要求页（重做）
+- 改成**四步状态机**（选择 ISO → 挂载 → 启动 → 卸载）：步骤条当前步骤高亮、完成打勾
+- 状态卡片 + 按钮随状态切换：未选 ISO 只显示「选择 ISO 并开始」；已挂载才显示「启动安装程序 / 选择其他 ISO / 卸载 ISO」；不再出现「没挂载也能点卸载」
+- 进入页面时从**系统实际状态**恢复（CIM `MSFT_DiskImage` 查已挂载 ISO + setup 进程），不再依赖上次内存状态
+- 修旧 bug：`Get-DiskImage` 不带 `-ImagePath` 是缺少必填参数（旧「卸载所有 ISO」一直无效）→ 改 CIM；`Mount-DiskImage` 后轮询等盘符；盘符拿不到时从 CD-ROM 光驱兜底找 setup.exe
+- 非管理员：页内橙色提示常驻 + 点按钮直接说明，不再"点了才知道"
+- 换 ISO 时先卸载旧 ISO；提示 24H2 起 `/product server` 可能已失效；新增文案补 en.json
+
 ### 构建 / 发布
 - **Linux / macOS 发布物从 zip 改成安装包**：
   - Linux：`Vael_linux-x64_v*.deb` —— 安装到 `/usr/lib/vael`、`/usr/bin/vael` 软链、`.desktop` 入口、hicolor 图标；`Depends: dotnet-runtime-8.0, libx11-6, libice6, libsm6, libfontconfig1`

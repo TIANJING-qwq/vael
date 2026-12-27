@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using SBtools.Services;
 using System;
@@ -144,10 +145,25 @@ public partial class FeaturesView : UserControl
     private void NetworkTile_Click(object? sender, RoutedEventArgs e)
         => MainWindow.NavigateTo("network");
 
-    private void Win11Tile_Click(object? sender, RoutedEventArgs e)
+    // ============================================================
+    // Windows 11 绕过配置要求升级 —— 步骤式状态机
+    //   Idle →(选 ISO)→ Busy[挂载] → Mounted →(启动)→ Busy[启动] → Launched →(卸载)→ Idle
+    //   进入页面时从系统实际状态（已挂载 ISO / setup 进程）恢复，而不是只信上次内存状态
+    // ============================================================
+    private enum Win11Phase { Idle, Busy, Mounted, Launched }
+
+    private Win11Phase _win11Phase = Win11Phase.Idle;
+    private int _win11BusyStep;          // Busy 时高亮的步骤：1=挂载 2=启动 3=卸载
+    private string? _win11IsoPath;
+    private string? _win11DriveLetter;
+    private string? _win11Error;         // 追加在状态详情后
+    private string? _win11IdleDetail;    // Idle 时的自定义说明（如“已卸载 ISO”）
+
+    private async void Win11Tile_Click(object? sender, RoutedEventArgs e)
     {
         HomeView.IsVisible = false;
         Win11Detail.IsVisible = true;
+        await RefreshWin11StateAsync();
     }
 
     private void BackButton_Click(object? sender, RoutedEventArgs e)
@@ -156,22 +172,224 @@ public partial class FeaturesView : UserControl
         HomeView.IsVisible = true;
     }
 
-    // ============================================================
-    // 选择 ISO 并挂载
-    // ============================================================
-    private async void Win11SelectIsoButton_Click(object? sender, RoutedEventArgs e)
+    /// <summary>进入页面时：从系统实际状态恢复（已挂载 ISO？setup 进程在？）</summary>
+    private async Task RefreshWin11StateAsync()
     {
+        if (_win11Phase == Win11Phase.Busy) { ApplyWin11Ui(); return; }
+
+        // 先清掉上次的错误提示，避免旧文案滞留
+        _win11Error = null;
+        _win11IdleDetail = null;
+        ApplyWin11Ui();
+
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                // 注意：Get-DiskImage 不带 -ImagePath 是「缺少必填参数」（旧代码一直没用对）→ 改用 CIM MSFT_DiskImage
+                const string script = @"
+$ErrorActionPreference = 'SilentlyContinue'
+$imgs = @()
+try {
+    $imgs = Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_DiskImage |
+            Where-Object { $_.Attached -and $_.ImagePath -like '*.iso' }
+} catch {}
+foreach ($img in $imgs) {
+    $dl = ''
+    try {
+        $part = Get-Partition -DiskNumber $img.DiskNumber -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($part -and $part.DriveLetter) { $dl = [string]$part.DriveLetter }
+    } catch {}
+    Write-Output ('ISO|' + $img.ImagePath + '|' + $dl)
+}
+$p = Get-Process -Name setup,setupPrep,SetupHost -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($p) { Write-Output ('SETUP|' + $p.ProcessName) }
+exit 0
+";
+                var (code, output, _) = await RunPowerShellAsync(script);
+                if (code == 0)
+                {
+                    string? iso = null, drive = null;
+                    bool setupRunning = false;
+                    foreach (var raw in (output ?? "").Split('\n'))
+                    {
+                        var line = raw.Trim();
+                        if (line.StartsWith("ISO|"))
+                        {
+                            var parts = line.Split('|');
+                            if (parts.Length >= 2 && string.IsNullOrEmpty(iso))
+                            {
+                                iso = parts[1];
+                                if (parts.Length >= 3) drive = parts[2].Trim();
+                            }
+                        }
+                        else if (line.StartsWith("SETUP|")) setupRunning = true;
+                    }
+
+                    // CIM 拿不到时兜底：CD-ROM 光驱里有 setup.exe 也算已挂载（拿不到 ISO 路径）
+                    if (string.IsNullOrEmpty(iso))
+                    {
+                        var cd = FindMountedIsoDrive();
+                        if (!string.IsNullOrEmpty(cd)) { iso = "__cdrom__"; drive = cd; }
+                    }
+
+                    if (!string.IsNullOrEmpty(iso))
+                    {
+                        _win11IsoPath = iso == "__cdrom__" ? null : iso;
+                        _win11DriveLetter = string.IsNullOrEmpty(drive) ? FindMountedIsoDrive() : drive;
+                        _win11Phase = setupRunning ? Win11Phase.Launched : Win11Phase.Mounted;
+                    }
+                    else if (_win11Phase is Win11Phase.Mounted or Win11Phase.Launched)
+                    {
+                        // 之前挂载的 ISO 已经不在了 → 回到未开始
+                        _win11Phase = Win11Phase.Idle;
+                        _win11IsoPath = null;
+                        _win11DriveLetter = null;
+                    }
+                }
+            }
+        }
+        catch { }
+        ApplyWin11Ui();
+    }
+
+    /// <summary>兜底：从 CD-ROM 光驱里找带 setup.exe 的盘符（有些 ISO 挂载后 Get-Volume 拿不到盘符）</summary>
+    private static string? FindMountedIsoDrive()
+    {
+        try
+        {
+            foreach (var d in DriveInfo.GetDrives())
+            {
+                if (d.DriveType != DriveType.CDRom || !d.IsReady) continue;
+                if (File.Exists(Path.Combine(d.RootDirectory.FullName, "setup.exe")))
+                    return d.Name.TrimEnd('\\', ':');
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    /// <summary>按状态刷新整个详情页：步骤条 / 状态文案 / 按钮组 / 管理员提示</summary>
+    private void ApplyWin11Ui()
+    {
+        if (Win11Detail == null) return;
+
+        bool en = LocalizationService.IsEnglish;
+        bool busy = _win11Phase == Win11Phase.Busy;
+        bool attached = _win11Phase is Win11Phase.Mounted or Win11Phase.Launched;
+
+        bool admin;
+        try { admin = OperatingSystem.IsWindows() && IsAdministratorWindows(); } catch { admin = false; }
+
+        // ---- 步骤条 ----
+        int cur = _win11Phase switch
+        {
+            Win11Phase.Busy => _win11BusyStep,
+            Win11Phase.Mounted => 2,
+            Win11Phase.Launched => 3,
+            _ => 0,
+        };
+        var dots = new[] { Win11StepDot1, Win11StepDot2, Win11StepDot3, Win11StepDot4 };
+        var nums = new[] { Win11StepNum1, Win11StepNum2, Win11StepNum3, Win11StepNum4 };
+        var steps = new[] { Win11Step1, Win11Step2, Win11Step3, Win11Step4 };
+        for (int i = 0; i < 4; i++)
+        {
+            bool done = i < cur;
+            dots[i].Background = new SolidColorBrush(Color.Parse(done ? "#2E8B57" : i == cur ? "#0078D4" : "#33808080"));
+            nums[i].Text = done ? "✓" : (i + 1).ToString();
+            steps[i].Opacity = (done || i == cur) ? 1 : 0.42;
+        }
+
+        // ---- 状态文案 ----
+        string title, detail;
+        switch (_win11Phase)
+        {
+            case Win11Phase.Busy:
+                title = _win11BusyStep switch
+                {
+                    1 => en ? "Mounting ISO…" : "正在挂载 ISO…",
+                    2 => en ? "Starting Setup…" : "正在启动安装程序…",
+                    _ => en ? "Unmounting ISO…" : "正在卸载 ISO…",
+                };
+                detail = _win11IsoPath ?? "";
+                break;
+            case Win11Phase.Mounted:
+                title = en ? "ISO mounted — ready to start Setup" : "ISO 已挂载 — 可以启动安装程序了";
+                detail = BuildWin11MountedDetail(en, launched: false);
+                break;
+            case Win11Phase.Launched:
+                title = en ? "Windows 11 Setup launched (/product server)" : "安装程序已启动（/product server 模式）";
+                detail = BuildWin11MountedDetail(en, launched: true);
+                break;
+            default:
+                title = en ? "No ISO selected yet" : "尚未选择 ISO";
+                detail = _win11IdleDetail ?? (en
+                    ? "Pick a Windows 11 installation image (.iso) — Vael mounts it and starts Setup automatically."
+                    : "选择一个 Windows 11 安装镜像（.iso），程序会自动挂载并启动安装程序。");
+                break;
+        }
+        if (!string.IsNullOrEmpty(_win11Error))
+            detail = (detail.Length > 0 ? detail + "\n" : "") + _win11Error;
+
+        Win11StatusTitle.Text = title;
+        Win11StatusText.Text = detail;
+
+        // ---- 按钮组（按状态显隐） ----
+        Win11SelectIsoButton.IsVisible = _win11Phase == Win11Phase.Idle;
+        Win11SelectIsoButton.IsEnabled = !busy;
+
+        Win11StartSetupButton.IsVisible = attached;
+        Win11StartSetupButton.IsEnabled = !busy;
+        Win11StartSetupButton.Content = _win11Phase == Win11Phase.Launched
+            ? (en ? "Restart Setup" : "重新启动安装程序")
+            : (en ? "Start Windows 11 Setup" : "启动 Windows 11 安装程序");
+
+        Win11PickOtherButton.IsVisible = attached;
+        Win11PickOtherButton.IsEnabled = !busy;
+
+        Win11UnmountButton.IsVisible = attached;
+        Win11UnmountButton.IsEnabled = !busy;
+
+        // ---- 管理员提示：管理员运行时不显示 ----
+        Win11AdminNotice.IsVisible = !admin;
+    }
+
+    private string BuildWin11MountedDetail(bool en, bool launched)
+    {
+        var file = string.IsNullOrEmpty(_win11IsoPath) ? "?" : Path.GetFileName(_win11IsoPath);
+        var drive = string.IsNullOrEmpty(_win11DriveLetter) ? "?" : _win11DriveLetter;
+        var s = $"{file}  →  {drive}:";
+        return s + (launched
+            ? (en ? "\nSetup is running — follow its prompts. When the upgrade is done, come back and click “Unmount ISO”."
+                  : "\n安装程序已启动，请按它的提示完成升级；装完后回到这里点「卸载 ISO」。")
+            : (en ? "\nClick “Start Windows 11 Setup” to run setup.exe /product server."
+                  : "\n点击「启动 Windows 11 安装程序」以 /product server 模式运行 setup.exe。"));
+    }
+
+    // ============================================================
+    // 按钮：选 ISO（含换 ISO）/ 启动安装程序 / 卸载 ISO
+    // ============================================================
+    private async void Win11SelectIsoButton_Click(object? sender, RoutedEventArgs e) => await PickWin11IsoAsync();
+    private async void Win11PickOtherButton_Click(object? sender, RoutedEventArgs e) => await PickWin11IsoAsync();
+    private async void Win11StartSetupButton_Click(object? sender, RoutedEventArgs e) => await StartWin11SetupAsync();
+    private async void Win11UnmountButton_Click(object? sender, RoutedEventArgs e) => await UnmountWin11Async();
+
+    /// <summary>选 ISO → 挂载 → 自动启动安装程序（如果之前挂着别的 ISO，会先卸掉）</summary>
+    private async Task PickWin11IsoAsync()
+    {
+        if (_win11Phase == Win11Phase.Busy) return;
         try
         {
             if (!OperatingSystem.IsWindows())
             {
-                UpdateStatus("❌ 此功能仅支持 Windows");
+                _win11Error = "❌ 此功能仅支持 Windows";
+                ApplyWin11Ui();
                 return;
             }
-
             if (!IsAdministratorWindows())
             {
-                UpdateStatus("❌ 需要管理员权限。请右键程序 → 「以管理员身份运行」");
+                _win11Error = "❌ 需要管理员权限。请右键程序 → 「以管理员身份运行」";
+                ApplyWin11Ui();
                 MainWindow.PushToast("权限不足", "此功能需要管理员权限");
                 return;
             }
@@ -179,7 +397,8 @@ public partial class FeaturesView : UserControl
             var topLevel = TopLevel.GetTopLevel(this);
             if (topLevel == null)
             {
-                UpdateStatus("❌ 无法获取窗口句柄");
+                _win11Error = "❌ 无法获取窗口句柄";
+                ApplyWin11Ui();
                 return;
             }
 
@@ -194,84 +413,132 @@ public partial class FeaturesView : UserControl
                 }
             });
 
-            if (files == null || files.Count == 0)
-            {
-                UpdateStatus("已取消选择");
-                return;
-            }
+            if (files == null || files.Count == 0) return; // 取消：保持原状态
 
             var isoPath = files[0].Path.LocalPath;
             if (!File.Exists(isoPath))
             {
-                UpdateStatus($"❌ 文件不存在: {isoPath}");
+                _win11Error = $"❌ 文件不存在: {isoPath}";
+                ApplyWin11Ui();
                 return;
             }
 
-            UpdateStatus($"📀 正在挂载 ISO: {Path.GetFileName(isoPath)}...");
+            _win11Error = null;
+
+            // 已挂着别的 ISO → 先卸载，避免残留多个光驱
+            if (_win11Phase is Win11Phase.Mounted or Win11Phase.Launched && !string.IsNullOrEmpty(_win11IsoPath))
+                await UnmountKnownIsoAsync();
+
+            _win11IsoPath = isoPath;
+            _win11DriveLetter = null;
+            _win11Phase = Win11Phase.Busy;
+            _win11BusyStep = 1;
+            ApplyWin11Ui();
             LogService.Log($"挂载 ISO: {isoPath}", "Win11升级");
 
-            var driveLetter = await MountIsoAsync(isoPath);
-            if (string.IsNullOrEmpty(driveLetter))
+            var drive = await MountIsoAsync(isoPath);
+            if (string.IsNullOrEmpty(drive))
             {
-                UpdateStatus("❌ 挂载失败，请检查文件是否为有效 ISO");
+                _win11Phase = Win11Phase.Idle;
+                _win11IsoPath = null;
+                _win11Error = "❌ 挂载失败，请检查文件是否为有效 ISO";
+                ApplyWin11Ui();
                 return;
             }
 
-            _mountedDriveLetter = driveLetter;
-            UpdateStatus($"✅ 已挂载到 {driveLetter}:，正在启动 setup.exe...");
+            _win11DriveLetter = drive;
+            _win11Phase = Win11Phase.Mounted;
+            ApplyWin11Ui();
 
-            var success = await RunSetupAsync(driveLetter);
-            if (success)
-            {
-                UpdateStatus($"✅ 已启动 Windows 11 安装程序（/product server 模式）\n" +
-                             $"挂载盘符: {driveLetter}:\n" +
-                             $"安装完成后请点击「卸载已挂载的 ISO」");
-                MainWindow.PushToast("安装程序已启动", "请按屏幕提示完成升级");
-            }
-            else
-            {
-                UpdateStatus($"⚠️ 已挂载到 {driveLetter}:，但未能启动 setup.exe，请手动打开该盘符运行 setup.exe");
-            }
+            await StartWin11SetupAsync();
         }
         catch (Exception ex)
         {
-            UpdateStatus($"❌ 异常: {ex.Message}");
+            if (_win11Phase == Win11Phase.Busy)
+                _win11Phase = string.IsNullOrEmpty(_win11DriveLetter) ? Win11Phase.Idle : Win11Phase.Mounted;
+            _win11Error = $"❌ 异常: {ex.Message}";
+            ApplyWin11Ui();
             LogService.Log($"Win11 升级异常: {ex.Message}", "Win11升级");
         }
     }
 
-    // ============================================================
-    // 卸载 ISO
-    // ============================================================
-    private async void Win11UnmountButton_Click(object? sender, RoutedEventArgs e)
+    private async Task StartWin11SetupAsync()
     {
+        if (_win11Phase is not (Win11Phase.Mounted or Win11Phase.Launched)) return;
         try
         {
-            if (!OperatingSystem.IsWindows())
+            if (!OperatingSystem.IsWindows()) return;
+
+            if (string.IsNullOrEmpty(_win11DriveLetter)) _win11DriveLetter = FindMountedIsoDrive();
+            if (string.IsNullOrEmpty(_win11DriveLetter))
             {
-                UpdateStatus("❌ 此功能仅支持 Windows");
+                _win11Error = "❌ 找不到挂载的盘符，请重新选择 ISO";
+                ApplyWin11Ui();
+                return;
+            }
+            if (!IsAdministratorWindows())
+            {
+                _win11Error = "❌ 需要管理员权限。请右键程序 → 「以管理员身份运行」";
+                ApplyWin11Ui();
                 return;
             }
 
-            if (string.IsNullOrEmpty(_mountedDriveLetter))
+            _win11Error = null;
+            _win11Phase = Win11Phase.Busy;
+            _win11BusyStep = 2;
+            ApplyWin11Ui();
+
+            var ok = await RunSetupAsync(_win11DriveLetter);
+            if (ok)
             {
-                UpdateStatus("未记录挂载盘符，尝试卸载所有 ISO 镜像...");
+                _win11Phase = Win11Phase.Launched;
+                MainWindow.PushToast("安装程序已启动", "请按屏幕提示完成升级");
             }
+            else
+            {
+                _win11Phase = Win11Phase.Mounted;
+                _win11Error = "⚠️ 未能启动 setup.exe，请手动打开挂载的盘符运行 setup.exe";
+            }
+            ApplyWin11Ui();
+        }
+        catch (Exception ex)
+        {
+            _win11Phase = Win11Phase.Mounted;
+            _win11Error = $"❌ 启动失败: {ex.Message}";
+            ApplyWin11Ui();
+        }
+    }
 
-            var ok = await UnmountAllIsoAsync();
-            _mountedDriveLetter = null;
+    private async Task UnmountWin11Async()
+    {
+        if (_win11Phase == Win11Phase.Busy) return;
+        try
+        {
+            if (!OperatingSystem.IsWindows()) return;
 
-            UpdateStatus(ok ? "✅ 已卸载所有 ISO 镜像" : "⚠️ 卸载完成（可能有残留）");
+            _win11Error = null;
+            _win11Phase = Win11Phase.Busy;
+            _win11BusyStep = 3;
+            ApplyWin11Ui();
+
+            var ok = await UnmountKnownIsoAsync();
+            _win11IsoPath = null;
+            _win11DriveLetter = null;
+            _win11Phase = Win11Phase.Idle;
+            _win11IdleDetail = ok ? "✅ 已卸载 ISO。" : "⚠️ 卸载完成（可能有残留）。";
+            ApplyWin11Ui();
             LogService.Log($"卸载 ISO: {(ok ? "成功" : "部分成功")}", "Win11升级");
         }
         catch (Exception ex)
         {
-            UpdateStatus($"❌ 卸载失败: {ex.Message}");
+            _win11Phase = Win11Phase.Idle;
+            _win11Error = $"❌ 卸载失败: {ex.Message}";
+            ApplyWin11Ui();
         }
     }
 
     // ============================================================
-    // 挂载 ISO
+    // 挂载 / 卸载 ISO
     // ============================================================
     private static async Task<string?> MountIsoAsync(string isoPath)
     {
@@ -280,8 +547,13 @@ public partial class FeaturesView : UserControl
         var script = $@"
 $ErrorActionPreference = 'Stop'
 $image = Mount-DiskImage -ImagePath '{escapedPath}' -PassThru
-$volume = $image | Get-Volume
-Write-Output $volume.DriveLetter
+$volume = $null
+for ($i = 0; $i -lt 12; $i++) {{
+    $volume = $image | Get-Volume
+    if ($volume -and $volume.DriveLetter) {{ break }}
+    Start-Sleep -Milliseconds 250
+}}
+if ($volume -and $volume.DriveLetter) {{ Write-Output ('DRIVE|' + $volume.DriveLetter) }}
 ";
 
         var (exitCode, output, error) = await RunPowerShellAsync(script);
@@ -291,26 +563,42 @@ Write-Output $volume.DriveLetter
             return null;
         }
 
-        var match = Regex.Match(output ?? "", @"[A-Z]");
-        return match.Success ? match.Value : null;
+        foreach (var raw in (output ?? "").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("DRIVE|"))
+            {
+                var d = line["DRIVE|".Length..].Trim();
+                if (d.Length > 0) return d[..1].ToUpperInvariant();
+            }
+        }
+        return FindMountedIsoDrive();
     }
 
-    // ============================================================
-    // 卸载所有 ISO
-    // ============================================================
-    private static async Task<bool> UnmountAllIsoAsync()
+    /// <summary>卸载当前挂载的 ISO（知道路径就精准卸；不知道就从 CIM 里找已挂载 ISO 逐个卸）</summary>
+    private async Task<bool> UnmountKnownIsoAsync()
     {
-        var script = @"
-$ErrorActionPreference = 'SilentlyContinue'
-$images = Get-DiskImage | Where-Object { $_.ImagePath -like '*.iso' -and $_.Attached }
-foreach ($img in $images) {
-    Dismount-DiskImage -ImagePath $img.ImagePath
-}
-Write-Output 'OK'
+        try
+        {
+            var escaped = (_win11IsoPath ?? "").Replace("'", "''");
+            var script = $@"
+$ErrorActionPreference = 'Stop'
+$n = 0
+if ('{escaped}' -ne '') {{
+    Dismount-DiskImage -ImagePath '{escaped}'
+    $n = 1
+}} else {{
+    $imgs = Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_DiskImage |
+            Where-Object {{ $_.Attached -and $_.ImagePath -like '*.iso' }}
+    foreach ($img in $imgs) {{ Dismount-DiskImage -ImagePath $img.ImagePath; $n++ }}
+}}
+if ($n -eq 0) {{ Write-Output 'NONE' }} else {{ Write-Output 'OK' }}
 ";
-
-        var (exitCode, _, _) = await RunPowerShellAsync(script);
-        return exitCode == 0;
+            var (exitCode, output, error) = await RunPowerShellAsync(script);
+            if (exitCode != 0) LogService.Log($"Dismount-DiskImage 失败: {error}", "Win11升级");
+            return exitCode == 0 && !(output ?? "").Contains("NONE");
+        }
+        catch { return false; }
     }
 
     // ============================================================
@@ -397,14 +685,5 @@ Write-Output 'OK'
         {
             return false;
         }
-    }
-
-    private void UpdateStatus(string text)
-    {
-        var statusText = this.FindControl<TextBlock>("Win11StatusText");
-        if (statusText != null)
-            statusText.Text = text;
-
-        LogService.Log(text, "Win11升级");
     }
 }

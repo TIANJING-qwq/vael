@@ -1959,5 +1959,20 @@
   "（未设置）": "(not set)",
   "• 多语大补全：英文词典 977 → 1958 条，覆盖常见问题 / 系统优化 / 动态文案&#10;• 小组件材质重做：渐变玻璃卡片（云母/亚克力/液态玻璃）· 画廊卡片加宽": "• Big i18n expansion: English dictionary 977 → 1958 entries, covering FAQ / system optimization / dynamic text&#10;• Redesigned widget materials: gradient glass cards (Mica / Acrylic / Liquid glass) · wider gallery cards",
   "• 液态玻璃真正生效：修好 SKSL 圆角 SDF（不再灰白边）+ 全幅玻璃层&#10;• 骰子改成 3×3 点数模型 + 抖动动画 · 17 个小组件图标换成真图标 · 多语收尾": "• Liquid glass actually works now: fixed the SKSL rounded-rect SDF (no more grey rim) + full-bleed glass layer&#10;• Real 3×3 pip dice model + shake animation · 17 widget icons replaced with real icons · i18n wrap-up",
-  "• Aqua Dock 重写（OpenDock 放大/切换/弹跳）· 新 Vael 图标&#10;• 网页限制后台守护：关程序后仍显示拦截页 · 小组件右键菜单/材质/关窗动画修复": "• Aqua Dock rewritten (OpenDock magnification / window switching / bounce) · new Vael icon&#10;• Web-block helper keeps blocking after closing the app · widget context menu / material / close animation fixes"
+  "• Aqua Dock 重写（OpenDock 放大/切换/弹跳）· 新 Vael 图标&#10;• 网页限制后台守护：关程序后仍显示拦截页 · 小组件右键菜单/材质/关窗动画修复": "• Aqua Dock rewritten (OpenDock magnification / window switching / bounce) · new Vael icon&#10;• Web-block helper keeps blocking after closing the app · widget context menu / material / close animation fixes",
+  "操作步骤": "Steps",
+  "选一个 Windows 11 安装镜像（.iso）": "Pick a Windows 11 installation image (.iso)",
+  "自动挂载 ISO": "Mount the ISO automatically",
+  "挂载为虚拟光驱（无需手动点开 ISO）": "Mounted as a virtual drive (no need to open the ISO manually)",
+  "启动安装程序": "Start Setup",
+  "以 /product server 模式运行 setup.exe，跳过 TPM / Secure Boot / CPU 检查": "Runs setup.exe in /product server mode to skip the TPM / Secure Boot / CPU checks",
+  "卸载 ISO": "Unmount ISO",
+  "安装完成后释放虚拟光驱": "Release the virtual drive after installation",
+  "⚠️ 当前未以管理员身份运行：无法挂载 ISO。请退出后右键 Vael →「以管理员身份运行」。": "⚠️ Not running as administrator: the ISO cannot be mounted. Exit, right-click Vael → “Run as administrator”.",
+  "尚未选择 ISO": "No ISO selected yet",
+  "选择一个 Windows 11 安装镜像（.iso），程序会自动挂载并启动安装程序。": "Pick a Windows 11 installation image (.iso); Vael mounts it and starts Setup automatically.",
+  "选择 Windows 11 ISO 并开始": "Select Windows 11 ISO and start",
+  "启动 Windows 11 安装程序": "Start Windows 11 Setup",
+  "选择其他 ISO…": "Choose another ISO…",
+  "提示：该方法依赖安装镜像仍支持 /product server 参数（较新的 24H2 镜像可能已移除）。": "Note: this relies on the image still supporting the /product server argument (newer 24H2 images may have removed it)."
 }
