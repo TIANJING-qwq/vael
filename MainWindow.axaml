@@ -126,7 +126,8 @@
                             ClipToBounds="True" />
 
         <!-- ★ 右下角水印：早期测试版本（不拦截任何点击） -->
-        <Border HorizontalAlignment="Right"
+        <Border x:Name="WatermarkBadge"
+                HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
                 Margin="0,0,14,8"
                 Background="#0D808080"
@@ -141,5 +142,29 @@
                        Opacity="0.62"
                        Foreground="#FF9E9E9E" />
         </Border>
+
+        <!-- ★ 更新进度条：主界面最底端蓝条 + 右侧小字状态（自动 / 手动更新共用） -->
+        <Grid x:Name="UpdateProgressHost"
+              VerticalAlignment="Bottom"
+              HorizontalAlignment="Stretch"
+              IsVisible="False"
+              IsHitTestVisible="False"
+              ZIndex="120">
+            <TextBlock x:Name="UpdateProgressText"
+                       VerticalAlignment="Bottom"
+                       HorizontalAlignment="Right"
+                       Margin="0,0,14,9"
+                       FontSize="11"
+                       Foreground="#FFA9C8FF"
+                       Text="正在下载更新…" />
+            <ProgressBar x:Name="UpdateProgressBar"
+                         Minimum="0" Maximum="100" Value="0"
+                         Height="3"
+                         VerticalAlignment="Bottom"
+                         CornerRadius="0"
+                         ShowProgressText="False"
+                         Foreground="#FF2F8BFF"
+                         Background="#334DA3FF" />
+        </Grid>
     </Grid>
 </Window>

@@ -139,6 +139,7 @@ public partial class MainWindow : Window
         SetupTrayIcon();
         InitNetworkMonitor();
         InitUpdateService();
+
         LocalIpcServer.Instance.Start();
 
         Closing += OnWindowClosing;
@@ -209,13 +210,30 @@ public partial class MainWindow : Window
                     var attempted = UpdateService.Instance.ConsumeUpdateAttempt();
                     if (!string.IsNullOrEmpty(attempted) &&
                         Version.TryParse(attempted, out var want) &&
-                        Version.TryParse(UpdateService.Instance.CurrentVersion, out var cur) &&
-                        want > cur)
+                        Version.TryParse(UpdateService.Instance.CurrentVersion, out var cur))
                     {
-                        var msg = $"上次更新到 v{attempted} 未完成（安装被安全软件拦截或已取消），当前仍是 v{cur}。" +
-                                  "如使用火绒等安全软件，请先把 Vael 安装目录加入信任区再重试；也可到 GitHub Releases 手动下载安装包。";
-                        LogService.Log(msg, "更新");
-                        await Dispatcher.UIThread.InvokeAsync(() => PushToast("更新未完成", msg, 10));
+                        if (want > cur)
+                        {
+                            var msg = $"上次更新到 v{attempted} 未完成（安装被安全软件拦截或已取消），当前仍是 v{cur}。" +
+                                      "如使用火绒等安全软件，请先把 Vael 安装目录加入信任区再重试；也可到 GitHub Releases 手动下载安装包。";
+                            LogService.Log(msg, "更新");
+                            await Dispatcher.UIThread.InvokeAsync(() => PushToast("更新未完成", msg, 10));
+                        }
+                        else
+                        {
+                            // ★ 更新成功（静默升级装完重启 / 手动更新完成）→ 桌面右下角淡入小提示 3 秒
+                            LogService.Log($"更新完成：v{cur}（上次目标 v{attempted}）", "更新");
+                            await Dispatcher.UIThread.InvokeAsync(() =>
+                            {
+                                try
+                                {
+                                    var v = UpdateService.Instance.CurrentVersion;
+                                    if (Version.TryParse(v, out var vv)) v = $"{vv.Major}.{vv.Minor}.{vv.Build}";
+                                    UpdateDoneToastWindow.Show(v);
+                                }
+                                catch { }
+                            });
+                        }
                     }
                 }
                 catch { }
@@ -494,12 +512,118 @@ public partial class MainWindow : Window
                 });
             };
 
+            // ★ 主界面最底端更新进度条：自动 / 手动 / 强制更新都走这些事件
+            updater.DownloadStarted += () => Dispatcher.UIThread.Post(() =>
+            {
+                _updateBarState = 0; _updatePercent = 0; _updateSpeed = ""; _updateBarHideTimer?.Stop();
+                RenderUpdateBar();
+                UpdateProgressHost.IsVisible = true;
+                if (WatermarkBadge != null) WatermarkBadge.IsVisible = false;
+            });
+            updater.DownloadProgressChanged += p => Dispatcher.UIThread.Post(() => ShowUpdateBar(p));
+            updater.DownloadSpeedChanged += speed => Dispatcher.UIThread.Post(() => SetUpdateBarSpeed(speed));
+            updater.DownloadCompleted += ok => Dispatcher.UIThread.Post(() => OnUpdateDownloadCompleted(ok));
+
             LogService.Log("更新事件已订阅", "更新");
         }
         catch (Exception ex)
         {
             LogService.Log($"订阅更新事件失败: {ex.Message}", "更新");
         }
+    }
+
+    // ============================================================
+    // ★ 主界面最底端更新进度条（蓝条 + 右侧小字状态）
+    // ============================================================
+    private int _updatePercent;
+    private string _updateSpeed = "";
+    private int _updateBarState;            // 0=下载中 1=下载完成 2=失败
+    private DispatcherTimer? _updateBarHideTimer;
+
+    private void ShowUpdateBar(int percent)
+    {
+        try
+        {
+            if (UpdateProgressHost == null) return;
+            if (_updateBarState != 0) { _updateBarState = 0; _updateSpeed = ""; }
+            _updatePercent = Math.Clamp(percent, 0, 100);
+            UpdateProgressBar.Value = _updatePercent;
+            UpdateProgressHost.IsVisible = true;
+            if (WatermarkBadge != null) WatermarkBadge.IsVisible = false;
+            if (_updatePercent >= 100) _updateBarState = 1;
+            RenderUpdateBar();
+        }
+        catch { }
+    }
+
+    private void SetUpdateBarSpeed(string speed)
+    {
+        try
+        {
+            _updateSpeed = speed == "完成" ? "" : speed;
+            if (UpdateProgressHost?.IsVisible == true && _updateBarState == 0) RenderUpdateBar();
+        }
+        catch { }
+    }
+
+    private void RenderUpdateBar()
+    {
+        try
+        {
+            if (UpdateProgressText == null) return;
+            bool en = LocalizationService.IsEnglish;
+            if (_updateBarState == 2)
+            {
+                UpdateProgressText.Text = en ? "Update failed — see the Update page" : "更新失败 — 详见「更新」页";
+                return;
+            }
+            if (_updateBarState == 1)
+            {
+                UpdateProgressBar.Value = 100;
+                var v = UpdateService.Instance.LatestVersion;
+                UpdateProgressText.Text = en
+                    ? (string.IsNullOrEmpty(v) ? "Downloaded · starting installer…" : $"Downloaded v{v} · starting installer…")
+                    : (string.IsNullOrEmpty(v) ? "下载完成 · 正在启动安装程序…" : $"下载完成 v{v} · 正在启动安装程序…");
+                return;
+            }
+            var pct = _updatePercent > 0 ? $"{_updatePercent}%" : (en ? "preparing…" : "准备中…");
+            var ver = UpdateService.Instance.LatestVersion;
+            UpdateProgressText.Text = (en ? "Downloading update " : "正在下载更新 ") + pct
+                + (string.IsNullOrEmpty(_updateSpeed) ? "" : " · " + _updateSpeed)
+                + (string.IsNullOrEmpty(ver) ? "" : $"  (v{ver})");
+        }
+        catch { }
+    }
+
+    private void OnUpdateDownloadCompleted(bool ok)
+    {
+        try
+        {
+            if (UpdateProgressHost?.IsVisible != true) return;
+            _updateBarState = ok ? 1 : 2;
+            if (ok) _updatePercent = 100;
+            RenderUpdateBar();
+            _updateBarHideTimer?.Stop();
+            if (!ok)
+            {
+                _updateBarHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+                _updateBarHideTimer.Tick += (_, _) => { _updateBarHideTimer?.Stop(); HideUpdateBar(); };
+                _updateBarHideTimer.Start();
+            }
+        }
+        catch { }
+    }
+
+    private void HideUpdateBar()
+    {
+        try
+        {
+            UpdateProgressHost.IsVisible = false;
+            if (WatermarkBadge != null) WatermarkBadge.IsVisible = true;
+            _updateBarState = 0; _updatePercent = 0; _updateSpeed = "";
+            UpdateProgressBar.Value = 0;
+        }
+        catch { }
     }
 
     // ============================================================

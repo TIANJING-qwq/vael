@@ -235,7 +235,7 @@
   "内置 · 不可禁用": "Built-in · Cannot be disabled",
   "内置扩展": "Built-in extension",
   "内部隐藏导致的 Closing，放行": "Closing event came from an internal hide, letting it through",
-  "准备中…": "Preparing…",
+  "准备中…": "preparing…",
   "准备就绪": "Ready",
   "准备退出程序": "Preparing to exit the program",
   "凡是过往，皆为序章。": "What's past is prologue.",
@@ -1975,5 +1975,12 @@
   "启动 Windows 11 安装程序": "Start Windows 11 Setup",
   "选择其他 ISO…": "Choose another ISO…",
   "提示：该方法依赖安装镜像仍支持 /product server 参数（较新的 24H2 镜像可能已移除）。": "Note: this relies on the image still supporting the /product server argument (newer 24H2 images may have removed it).",
-  "• 所有页面/选项卡加「关于」同款逐块浮入动画 · Win11 绕过页重做为四步状态机 + 独立页标准返回&#10;• Linux 用 .deb / macOS 用 .dmg 安装包（不再 zip）": "• About-style staggered float-in for every page / tab · Win11 bypass page rebuilt as a 4-step state machine with a standalone page & standard back button&#10;• Linux now ships a .deb installer and macOS a .dmg (no more zip)"
+  "• 所有页面/选项卡加「关于」同款逐块浮入动画 · Win11 绕过页重做为四步状态机 + 独立页标准返回&#10;• Linux 用 .deb / macOS 用 .dmg 安装包（不再 zip）": "• About-style staggered float-in for every page / tab · Win11 bypass page rebuilt as a 4-step state machine with a standalone page & standard back button&#10;• Linux now ships a .deb installer and macOS a .dmg (no more zip)",
+  "正在下载更新…": "Downloading update…",
+  "更新失败 — 详见「更新」页": "Update failed — see the Update page",
+  "下载完成 · 正在启动安装程序…": "Downloaded · starting installer…",
+  "下载完成 v{v} · 正在启动安装程序…": "Downloaded v{v} · starting installer…",
+  "正在下载更新 ": "Downloading update ",
+  "更新完成": "Update complete",
+  "Vael 已更新到 v{version}": "Vael is now on v{version}"
 }

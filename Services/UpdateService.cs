@@ -39,6 +39,8 @@ public sealed class UpdateService
     public event Action<int>? DownloadProgressChanged;
     public event Action<string>? DownloadSpeedChanged;
     public event Action<bool>? DownloadCompleted;
+    /// <summary>开始一次更新下载（主界面底部进度条显示用）</summary>
+    public event Action? DownloadStarted;
     public event Action<bool>? InstallCompleted;
     public event Action? DownloadCancelled;
 
@@ -566,8 +568,16 @@ public sealed class UpdateService
         if (Busy) { LogService.Log("更新流程进行中，跳过强制测试更新", "更新"); return false; }
         Busy = true;
         LastError = null;
+        bool notified = false;
+        void NotifyDone(bool ok)
+        {
+            if (notified) return;
+            notified = true;
+            try { DownloadCompleted?.Invoke(ok); } catch { }
+        }
         try
         {
+            try { DownloadStarted?.Invoke(); } catch { }
             LogService.Log("强制测试更新：直接获取最新 Release", "更新");
 
             string? tagName = null, dl = null, assetName = null;
@@ -620,6 +630,7 @@ public sealed class UpdateService
             {
                 LastError = $"无法获取最新 Release 的 Windows 安装包（{tagName ?? "无"}）";
                 LogService.Log(LastError, "更新");
+                NotifyDone(false);
                 return false;
             }
             LogService.Log($"强制测试更新：{assetName}（{tagName}）", "更新");
@@ -637,9 +648,11 @@ public sealed class UpdateService
                 LastError = $"安装包下载不完整（{len / 1024} KB），已中止";
                 LogService.Log(LastError, "更新");
                 try { File.Delete(setupPath); } catch { }
+                NotifyDone(false);
                 return false;
             }
             try { File.Delete(setupPath + ":Zone.Identifier"); } catch { }
+            NotifyDone(true);
 
             WriteRelaunchArgs(); // 保留当前启动模式（开机静默 → 更新后仍静默）
             WriteUpdateAttempt(tagName);
@@ -654,9 +667,10 @@ public sealed class UpdateService
         {
             LastError = ex.Message;
             LogService.Log($"强制测试更新失败: {ex.Message}", "更新");
+            NotifyDone(false);
             return false;
         }
-        finally { Busy = false; }
+        finally { NotifyDone(false); Busy = false; }
     }
 
     // ============================================================
@@ -673,6 +687,7 @@ public sealed class UpdateService
 
         try
         {
+            try { DownloadStarted?.Invoke(); } catch { }
             LogService.Log("开始下载更新...", "更新");
 
             var release = _updater.LatestRelease;
