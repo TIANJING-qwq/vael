@@ -35,12 +35,15 @@ public partial class App : Application
             var args = Environment.GetCommandLineArgs();
             bool isAutoStart = args.Any(a =>
                 a.Equals("--autostart", StringComparison.OrdinalIgnoreCase));
+            // ★ 静默更新重启时带 --background：保持后台（不弹主窗口），不管 AutoStartMinimized 怎么设
+            bool isBackground = args.Any(a =>
+                a.Equals("--background", StringComparison.OrdinalIgnoreCase));
 
-            bool startMinimized = isAutoStart && ConfigManager.Instance.AutoStartMinimized;
+            bool startMinimized = (isAutoStart && ConfigManager.Instance.AutoStartMinimized) || isBackground;
 
             LogService.Log(
                 $"启动参数: [{string.Join(" ", args)}], " +
-                $"isAutoStart={isAutoStart}, " +
+                $"isAutoStart={isAutoStart}, isBackground={isBackground}, " +
                 $"AutoStartMinimized={ConfigManager.Instance.AutoStartMinimized}, " +
                 $"startMinimized={startMinimized}",
                 "启动");

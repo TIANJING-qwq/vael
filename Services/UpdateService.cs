@@ -539,19 +539,27 @@ public sealed class UpdateService
 
     /// <summary>
     /// 记录"更新完成后用什么参数重启"：
-    /// 本次是开机自启（--autostart）→ 重启后仍然静默，不再弹主窗口。
+    ///   · 本次是开机自启（--autostart）→ 重启后仍按自启方式启动
+    ///   · ★ 本次在后台（隐藏到托盘 / 静默启动未显示主窗口）→ 加 --background，重启后继续后台，不弹主窗口
     /// </summary>
     private static void WriteRelaunchArgs()
     {
         try
         {
             var args = Environment.GetCommandLineArgs();
-            var relaunch = args.Any(a => a.Equals("--autostart", StringComparison.OrdinalIgnoreCase))
-                ? "--autostart"
-                : "";
+            bool autoStart = args.Any(a => a.Equals("--autostart", StringComparison.OrdinalIgnoreCase));
+            bool background = false;
+            try { background = SBtools.MainWindow.IsBackground; } catch { }
+
+            var parts = new List<string>();
+            if (autoStart) parts.Add("--autostart");
+            if (background) parts.Add("--background");
+
+            var relaunch = string.Join(" ", parts);
             Directory.CreateDirectory(ConfigManager.AppDataDir);
             File.WriteAllText(RelaunchArgsFile, relaunch);
-            LogService.Log($"更新重启模式已记录: [{(string.IsNullOrEmpty(relaunch) ? "正常显示" : relaunch)}]", "更新");
+            LogService.Log($"更新重启模式已记录: [{(string.IsNullOrEmpty(relaunch) ? "正常显示" : relaunch)}]" +
+                           $"（后台={background}）", "更新");
         }
         catch { }
     }

@@ -730,6 +730,12 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// 当前是否处于后台运行（已隐藏到托盘 / 静默启动还没显示过主窗口）。
+    /// ★ 静默更新重启后要保持后台：UpdateService.WriteRelaunchArgs 会据此记下 --background。
+    /// </summary>
+    public static bool IsBackground => _instance is not null && (_instance._isHiddenToTray || !_instance.IsVisible);
+
     // ============================================================
     // 隐藏 / 恢复
     // ============================================================
