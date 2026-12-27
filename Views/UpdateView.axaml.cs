@@ -139,6 +139,13 @@ public partial class UpdateView : UserControl
     /// <summary>离线回退：内置版本日志（在线获取失败时显示）</summary>
     private static List<(string Tag, string Body)> FallbackChangelog { get; } = new()
     {
+        ("0.11.0", """
+            • 所有页面入场动画：与「关于」同款逐块浮入（标题/卡片依次淡入上浮）；所有 TabControl 切换分类同样逐块浮入（网络 / 实验室 / 设置）
+            • Win11 绕过配置要求页重做：四步状态机（选择 ISO → 挂载 → 启动 → 卸载）+ 按系统实际状态恢复
+            • Win11 页抽成独立页面：用标准返回箭头（不再页内「← 返回」），走全局入场动画
+            • 设置页入场动画；修 Get-DiskImage 缺 -ImagePath 报错（旧「卸载所有 ISO」坏）、挂载盘符轮询、换 ISO 先卸旧、非管理员提示常驻
+            • Linux 用 .deb、macOS 用 .dmg 安装包（不再 zip）：Vael_linux-x64_*.deb / Vael_osx-{arm64,x64}_*.dmg
+            """),
         ("0.10.0", """
             • Aqua Dock 重写（参照 OpenDock, MIT）：raised-cosine 悬停放大 + 邻居让位、点击运行中应用=前台/最小化、启动弹跳、运行指示点、256px 大图标、高度贴合图标、Y 轴悬停
             • 网页限制后台守护：主程序退出后仍监听 127.0.0.1:18899 提供拦截页（不再只剩代理服务器报错）；关闭限制自动退出

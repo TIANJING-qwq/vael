@@ -1974,5 +1974,6 @@
   "选择 Windows 11 ISO 并开始": "Select Windows 11 ISO and start",
   "启动 Windows 11 安装程序": "Start Windows 11 Setup",
   "选择其他 ISO…": "Choose another ISO…",
-  "提示：该方法依赖安装镜像仍支持 /product server 参数（较新的 24H2 镜像可能已移除）。": "Note: this relies on the image still supporting the /product server argument (newer 24H2 images may have removed it)."
+  "提示：该方法依赖安装镜像仍支持 /product server 参数（较新的 24H2 镜像可能已移除）。": "Note: this relies on the image still supporting the /product server argument (newer 24H2 images may have removed it).",
+  "• 所有页面/选项卡加「关于」同款逐块浮入动画 · Win11 绕过页重做为四步状态机 + 独立页标准返回&#10;• Linux 用 .deb / macOS 用 .dmg 安装包（不再 zip）": "• About-style staggered float-in for every page / tab · Win11 bypass page rebuilt as a 4-step state machine with a standalone page & standard back button&#10;• Linux now ships a .deb installer and macOS a .dmg (no more zip)"
 }

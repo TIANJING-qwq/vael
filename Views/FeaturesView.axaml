@@ -201,7 +201,7 @@
                         </Grid>
                         <TextBlock x:Name="UpdateCardBody"
                                    FontSize="12.5" Opacity="0.72" TextWrapping="Wrap" MaxLines="9"
-                                   Text="• Aqua Dock 重写（OpenDock 放大/切换/弹跳）· 新 Vael 图标&#10;• 网页限制后台守护：关程序后仍显示拦截页 · 小组件右键菜单/材质/关窗动画修复"/>
+                                   Text="• 所有页面/选项卡加「关于」同款逐块浮入动画 · Win11 绕过页重做为四步状态机 + 独立页标准返回&#10;• Linux 用 .deb / macOS 用 .dmg 安装包（不再 zip）"/>
                     </StackPanel>
                 </Border>
 
