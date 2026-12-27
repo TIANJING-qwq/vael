@@ -365,37 +365,14 @@ public partial class MainWindow : Window
         if (item != null) inst.NavView.MenuItems.Remove(item);
     }
 
-    /// <summary>全局页面进入动画：淡入 + 上浮</summary>
+    /// <summary>全局页面进入动画：与「关于」页同款的逐块浮入（About / Settings 自带入场，跳过以免叠加）</summary>
     private void AnimateContentIn()
     {
         try
         {
             if (ContentFrame.Content is not Control c) return;
-
-            c.Transitions = new Transitions
-            {
-                new DoubleTransition
-                {
-                    Property = OpacityProperty,
-                    Duration = TimeSpan.FromMilliseconds(240),
-                    Easing = new ExponentialEaseOut(),
-                },
-                new TransformOperationsTransition
-                {
-                    Property = RenderTransformProperty,
-                    Duration = TimeSpan.FromMilliseconds(320),
-                    Easing = new BackEaseOut(),
-                },
-            };
-
-            c.Opacity = 0;
-            c.RenderTransform = TransformOperations.Parse("translateY(16px)");
-
-            Dispatcher.UIThread.Post(() =>
-            {
-                c.Opacity = 1;
-                c.RenderTransform = TransformOperations.Parse("translateY(0px)");
-            }, DispatcherPriority.Background);
+            if (c is AboutView or SettingsView) return;
+            PageIntro.Play(c);
         }
         catch { }
     }
@@ -844,6 +821,14 @@ public partial class MainWindow : Window
     public static void ShowWidgetPage()
     {
         NavigateTo("widgets");
+    }
+
+    /// <summary>功能页卡片入口：Windows 11 绕过配置要求升级（侧边栏无该项 → 清空选中态；返回箭头回功能页）</summary>
+    public static void ShowWin11Page()
+    {
+        if (_instance == null) return;
+        _instance.NavView.SelectedItem = null;
+        _instance.ContentFrame.Navigate(typeof(Win11View));
     }
 
     private void StartPlayer(string channelName, string toastTitle, string logSource)
