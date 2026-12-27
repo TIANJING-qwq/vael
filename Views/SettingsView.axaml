@@ -26,12 +26,12 @@
         <StackPanel Margin="24,18,24,28" Spacing="12" MaxWidth="820" HorizontalAlignment="Stretch">
 
             <!-- 页头 -->
-            <StackPanel Spacing="2" Margin="0,2,0,2">
+            <StackPanel x:Name="HeaderPanel" Spacing="2" Margin="0,2,0,2">
                 <TextBlock Text="设置" FontSize="28" FontWeight="Bold" />
                 <TextBlock Text="所有开关即改即生效，自动保存" FontSize="13" Opacity="0.6" />
             </StackPanel>
 
-            <TabControl x:Name="SettingsTabs">
+            <TabControl x:Name="SettingsTabs" SelectionChanged="SettingsTabs_SelectionChanged">
 
                 <!-- ==================== 常规 ==================== -->
                 <TabItem Header="常规">

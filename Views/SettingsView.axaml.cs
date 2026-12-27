@@ -1,7 +1,11 @@
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using SBtools.Controls;
 using SBtools.Models;
@@ -216,9 +220,96 @@ public partial class SettingsView : UserControl
 
         _isInitializing = false;
 
+        // ★ 入场初始态（与关于页同一套浮入）：页头 → 标签区 → 当前分类内容逐行
+        PrepIn(HeaderPanel, 8);
+        PrepIn(SettingsTabs, 14);
+
         // ★ 每次进入结构树（即进入设置页）都重新上锁
         AttachedToVisualTree += (_, _) => OnEnter();
+        AttachedToVisualTree += async (_, _) =>
+        {
+            if (_enterPlayed) return;
+            _enterPlayed = true;
+            await PlayEnterAsync();
+        };
         OnEnter();
+    }
+
+    // ============================================================
+    // ★ 入场 / 切分类浮入动画（与关于页一致：透明+下移 → 指数/三次缓出）
+    // ============================================================
+    private bool _enterPlayed;
+    private int _tabAnimVersion;
+
+    private static void PrepIn(Control c, double y = 14, int opacityMs = 420, int moveMs = 520)
+    {
+        c.Opacity = 0;
+        c.RenderTransform = TransformOperations.Parse($"translateY({y}px)");
+        c.Transitions = new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = OpacityProperty,
+                Duration = TimeSpan.FromMilliseconds(opacityMs),
+                Easing = new ExponentialEaseOut(),
+            },
+            new TransformOperationsTransition
+            {
+                Property = RenderTransformProperty,
+                Duration = TimeSpan.FromMilliseconds(moveMs),
+                Easing = new CubicEaseOut(),
+            },
+        };
+    }
+
+    private static void ShowIn(Control c, double opacity = 1)
+    {
+        c.Opacity = opacity;
+        c.RenderTransform = TransformOperations.Parse("translateY(0px)");
+    }
+
+    private async Task PlayEnterAsync()
+    {
+        try
+        {
+            ShowIn(HeaderPanel);
+            await Task.Delay(90);
+            ShowIn(SettingsTabs);
+            await Task.Delay(120);
+            await PlayTabContentAsync(SettingsTabs.SelectedItem as TabItem, staggerMs: 45);
+        }
+        catch { }
+    }
+
+    /// <summary>把某个分类 Tab 里的行卡片依次浮入（切换分类时也会调用）</summary>
+    private async Task PlayTabContentAsync(TabItem? tab, int staggerMs = 40)
+    {
+        try
+        {
+            if (tab?.Content is not Panel panel) return;
+            var items = panel.Children.OfType<Control>().ToList();
+            if (items.Count == 0) return;
+
+            int version = ++_tabAnimVersion;
+            foreach (var it in items) PrepIn(it, 14);
+            await Task.Delay(20);
+
+            foreach (var it in items)
+            {
+                if (version != _tabAnimVersion) return; // 正在快速切换 → 让最新那次接管
+                ShowIn(it);
+                await Task.Delay(staggerMs);
+            }
+        }
+        catch { }
+    }
+
+    /// <summary>切换设置分类 Tab → 新分类内容逐行浮入（忽略 Tab 内部 ComboBox 冒泡上来的 SelectionChanged）</summary>
+    private void SettingsTabs_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.Source, SettingsTabs)) return;
+        if (!_enterPlayed) return; // 首次进入由 PlayEnterAsync 统一编排
+        _ = PlayTabContentAsync(SettingsTabs.SelectedItem as TabItem, staggerMs: 35);
     }
 
     // ============================================================
